@@ -50,9 +50,15 @@ export async function adjustStock(ctx: ServiceContext, body: any): Promise<Servi
 
     if (
       (targetFloor === 'FLOOR_1' && variantFloors.stockFloor1 + delta < 0) ||
-      (targetFloor === 'FLOOR_2' && variantFloors.stockFloor2 + delta < 0)
+      (targetFloor === 'FLOOR_2' && variantFloors.stockFloor2 + delta < 0) ||
+      (targetFloor === 'ONLINE' && variantFloors.stockOnline + delta < 0)
     ) {
-      const targetCurrent = targetFloor === 'FLOOR_1' ? variantFloors.stockFloor1 : variantFloors.stockFloor2;
+      const targetCurrent =
+        targetFloor === 'FLOOR_1'
+          ? variantFloors.stockFloor1
+          : targetFloor === 'FLOOR_2'
+          ? variantFloors.stockFloor2
+          : variantFloors.stockOnline;
       throw new ApiError(
         400,
         'INSUFFICIENT_FLOOR_STOCK_FOR_ADJUSTMENT',
@@ -66,6 +72,7 @@ export async function adjustStock(ctx: ServiceContext, body: any): Promise<Servi
       variants: floorResult.variants,
       stockFloor1: floorResult.stockFloor1,
       stockFloor2: floorResult.stockFloor2,
+      stockOnline: floorResult.stockOnline,
       stock: floorResult.stock,
     });
 

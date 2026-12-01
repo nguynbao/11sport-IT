@@ -16,6 +16,13 @@ import { HolidayModel, IHoliday } from '../models/Holiday';
 import { AttendanceConfigModel, IAttendanceConfig } from '../models/AttendanceConfig';
 import { ServiceTypeModel, IServiceType } from '../models/ServiceType';
 import { ServiceOrderModel, IServiceOrder } from '../models/ServiceOrder';
+import { ShopProductListingModel, IShopProductListing } from '../models/ShopProductListing';
+import { BannerModel, IBanner } from '../models/Banner';
+import { NewsCategoryModel, INewsCategory } from '../models/NewsCategory';
+import { NewsArticleModel, INewsArticle } from '../models/NewsArticle';
+import { ContactRequestModel, IContactRequest } from '../models/ContactRequest';
+import { SiteSettingsModel, ISiteSettings } from '../models/SiteSettings';
+import { ShopCartModel, IShopCart } from '../models/ShopCart';
 import { Repository } from './base.repository';
 
 export { Repository, memoryStore } from './base.repository';
@@ -38,3 +45,16 @@ export const holidayRepo = new Repository<IHoliday>(HolidayModel, 'holidays');
 export const attendanceConfigRepo = new Repository<IAttendanceConfig>(AttendanceConfigModel, 'attendance_configs');
 export const serviceTypeRepo = new Repository<IServiceType>(ServiceTypeModel, 'service_types');
 export const serviceOrderRepo = new Repository<IServiceOrder>(ServiceOrderModel, 'service_orders');
+export const shopProductListingRepo = new Repository<IShopProductListing>(
+  ShopProductListingModel,
+  'shop_product_listings'
+);
+export const bannerRepo = new Repository<IBanner>(BannerModel, 'banners');
+export const newsCategoryRepo = new Repository<INewsCategory>(NewsCategoryModel, 'news_categories');
+export const newsArticleRepo = new Repository<INewsArticle>(NewsArticleModel, 'news_articles');
+export const contactRequestRepo = new Repository<IContactRequest>(
+  ContactRequestModel,
+  'contact_requests'
+);
+export const siteSettingsRepo = new Repository<ISiteSettings>(SiteSettingsModel, 'site_settings');
+export const shopCartRepo = new Repository<IShopCart>(ShopCartModel, 'shop_carts');

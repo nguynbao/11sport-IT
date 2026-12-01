@@ -1419,3 +1419,155 @@
 #### L. Chuyển đổi dữ liệu cũ (chỉ DB local)
 - Migration `20261117000001-seed-brands-and-category-skucodes` (chạy cả prod, chỉ thêm dữ liệu): đặt `skuCode` cho Category, tạo Brand từ `KNOWN_BRANDS` + brand đang có trong sản phẩm, Brand hệ thống `NN`.
 - Script `npm run recode:products -- --dry-run` / `-- --apply <file.csv>` (`server/src/scripts/recodeProducts.ts`): **từ chối chạy** nếu `MONGODB_URI` không phải `127.0.0.1`/`localhost` hoặc là `mongodb+srv`.
+
+---
+
+### 2.20 Website Shop (Guest) & Kho Online (`ONLINE`) *(v5.2)*
+
+> Nguồn đặc tả nghiệp vụ: [`docs/requirements/shop-website-va-kho-online.md`](./requirements/shop-website-va-kho-online.md).
+
+#### A. Quy ước Kho Online & Bảo mật Public
+- **Mở rộng 3 Kho (`FLOOR_1 | FLOOR_2 | ONLINE`)**:
+  - `Product` và `ProductVariant` có thêm trường `stockOnline` (mặc định `0`). Tổng tồn: `stock = stockFloor1 + stockFloor2 + stockOnline`. POS tại quầy vẫn chỉ bán từ `FLOOR_1`.
+  - `POST /api/v1/inventory/transfers`, `POST /api/v1/inventory/adjustments`, `POST /api/v1/imports`, `POST /api/v1/products`, `PATCH /api/v1/products/:id` (`allowDirectStock: true`) đều chấp nhận giá trị kho `ONLINE` bên cạnh `FLOOR_1` và `FLOOR_2`.
+- **Phân tách 2 nhóm Endpoint**:
+  1. **Public Shop APIs (`/api/v1/shop/...`)**: Dành cho khách hàng ở chế độ **Guest** (không cần Bearer token).
+     - **Tuyệt đối không trả về**: `costPrice` (cả gốc và biến thể), `stockFloor1`, `stockFloor2`, `createdBy`, thông tin nhân sự, doanh thu nội bộ, hoặc đơn hàng POS.
+     - **Tồn kho hiển thị**: Chỉ trả `stockOnline` và `inStock` (`stockOnline > 0`).
+  2. **CMS Shop Admin APIs (`/api/v1/cms/shop/...`)**: Yêu cầu `Authorization: Bearer <token>` (từ chối fallback user) với role thuộc nhóm **`CEO | ADMIN | MARKETING`** (role khác → `403 SHOP_CMS_FORBIDDEN`).
+
+#### B. Public Shop APIs (`/api/v1/shop/...`)
+
+##### 1. Trang chủ tổng hợp & Thông tin Website
+- `GET /api/v1/shop/home` — Gom toàn bộ dữ liệu trang chủ trong 1 request:
+  ```json
+  {
+    "data": {
+      "settings": {
+        "shopName": "11 Sport",
+        "hotline": "076.576.3456",
+        "announcementBar": { "enabled": false, "text": "", "linkUrl": "" },
+        "copyrightText": ""
+      },
+      "banners": { "HOME_HERO": [], "HOME_SUB": [], "CATEGORY_TOP": [], "POPUP": [], "NEWS_BANNER": [] },
+      "featuredCategories": [],
+      "saleProducts": [],
+      "featuredProducts": [],
+      "newProducts": [],
+      "activeSales": [],
+      "latestNews": []
+    },
+    "meta": {}
+  }
+  ```
+- `GET /api/v1/shop/settings` — Trả thông tin cấu hình Website (`shopName`, `slogan`, `logoUrl`, `faviconUrl`, `hotline`, `email`, `openingHours`, `announcementBar`, `copyrightText`, `addresses[]`, `socials`, `policies` (`aboutHtml`, `warrantyPolicyHtml`, `returnPolicyHtml`, `shippingPolicyHtml`, `privacyPolicyHtml`), `seo`, `updatedAt`).
+
+##### 2. Danh mục sản phẩm & Thương hiệu
+- `GET /api/v1/shop/categories` — Chỉ trả Category `status === "ACTIVE"`, sắp xếp theo `sortOrder` tăng dần rồi theo tên, kèm `imageUrl`, `sortOrder`, `publishedProductCount`, `inStockProductCount`. (`POST /categories` & `PATCH /categories/:id` hỗ trợ thêm `imageUrl`, `sortOrder`).
+- `GET /api/v1/shop/brands` — Query: `?categoryId=...` (tùy chọn). Chỉ trả Brand `status === "ACTIVE"`, kèm `logoUrl`, `publishedProductCount`. (`POST /brands` & `PATCH /brands/:id` hỗ trợ thêm `logoUrl`).
+
+##### 3. Danh sách, Chi tiết & Chia sẻ Sản phẩm
+- `GET /api/v1/shop/products` — Chỉ trả sản phẩm có `Product.status === "ACTIVE"` **VÀ** `ShopProductListing.isPublished === true`.
+  - Query params: `page` (mặc định `1`), `pageSize` (mặc định `20`, tối đa `100`), `categoryId`, `brandId`, `brandCode`, `search`, `minPrice`, `maxPrice`, `color`, `size`, `onSale=true`, `inStock=true`, `isFeatured=true`, `isBestSeller=true`, `isNewArrival=true`, `tag`, `sortBy=featured|newest|price_asc|price_desc|best_discount|most_viewed`.
+  - Response `200` (không có `costPrice`, `stockFloor1`, `stockFloor2`):
+    ```json
+    {
+      "data": [
+        {
+          "productId": "...", "code": "GASCSSFF4", "slug": "asics-solution-speed-ff4-gascSSFF4",
+          "name": "Asics Solution Speed FF4", "categoryId": "...", "categoryName": "Giày",
+          "brandId": "...", "brandName": "Asics", "unit": "Đôi",
+          "thumbnail": "https://res.cloudinary.com/...",
+          "galleryImages": [{ "url": "...", "alt": "...", "color": "Đỏ", "sortOrder": 0 }],
+          "videoUrl": "", "badgeText": "HOT", "shortDescription": "...",
+          "sellingPrice": 3200000, "salePrice": 2890000, "effectivePrice": 2890000, "discountPercent": 10,
+          "saleStartAt": null, "saleEndAt": null,
+          "stockOnline": 12, "inStock": true,
+          "isFeatured": true, "isBestSeller": false, "isNewArrival": true,
+          "tags": ["tennis", "pickleball"],
+          "colors": [{ "color": "Đỏ", "colorHexes": ["#DC2626"] }], "sizes": ["40", "41", "42"],
+          "viewCount": 120, "shareCount": 5
+        }
+      ],
+      "meta": {
+        "pagination": { "page": 1, "pageSize": 20, "total": 45, "totalPages": 3, "hasNext": true, "hasPrev": false },
+        "summary": { "totalPublished": 45, "inStockCount": 40, "onSaleCount": 12 }
+      }
+    }
+    ```
+- `GET /api/v1/shop/products/:slugOrId` — Query `?incrementView=true` (tăng `viewCount` +1). Tra theo `slug`, `productId`, hoặc `code` (`404 SHOP_PRODUCT_NOT_FOUND`). Trả thêm `descriptionHtml`, `warrantyInfo`, `specs: [{ label, value }]`, `variants: [{ variantKey, variantCode, color, colorCode, colorHexes, size, sellingPrice, salePrice, effectivePrice, discountPercent, stockOnline, inStock, imageUrl }]`, `activePromotions`, `relatedProducts`, `openGraph: { title, description, image, urlSlug }`. (Nếu đặt `saleStartAt` / `saleEndAt`, `salePrice` chỉ hiệu lực trong khoảng thời gian đó).
+- `POST /api/v1/shop/products/:idOrSlug/share` — Body (tùy chọn) `{ "channel": "FACEBOOK | ZALO | COPY_LINK | MESSENGER | OTHER" }`. Tăng `shareCount += 1`, trả `{ productId, slug, shareCount, openGraph }`.
+
+##### 4. Giỏ hàng Guest (`Cart` — kiểm tra tồn Kho Online & khuyến mãi Web; chưa có Checkout API)
+- `POST /api/v1/shop/cart/preview` — Stateless cho giỏ hàng `localStorage`:
+  - Body: `{ "items": [{ "productId": "...", "variantKey"?: "DO_40", "variantCode"?: "GASCSSFF4DO40", "color"?: "", "size"?: "", "quantity": 2 }], "promotionCode"?: "" }`
+  - Nếu truyền `promotionCode`, server đối chiếu với khuyến mãi kênh `WEB` (kể cả khuyến mãi `requireCode: true`), trả kèm `promotionCode` & `promotionCodeStatus: "NONE" | "APPLIED" | "INVALID" | "NOT_ELIGIBLE"`.
+  - Response `200`:
+    ```json
+    {
+      "data": {
+        "items": [
+          {
+            "productId": "...", "productCode": "GASCSSFF4", "slug": "...", "productName": "...",
+            "thumbnail": "...", "unit": "Đôi", "variantKey": "DO_40", "variantCode": "GASCSSFF4DO40",
+            "color": "Đỏ", "size": "40", "quantity": 2,
+            "availableStock": 5, "inStock": true, "exceedsStock": false,
+            "isPublished": true, "isValid": true, "issueCode": null,
+            "originalUnitPrice": 3200000, "unitPrice": 2890000, "lineTotal": 5780000
+          }
+        ],
+        "appliedPromotions": [],
+        "giftItems": [],
+        "promotionCode": "",
+        "promotionCodeStatus": "NONE",
+        "summary": {
+          "totalQuantity": 2, "subtotal": 5780000, "promotionDiscount": 0, "estimatedTotal": 5780000,
+          "hasIssues": false, "canProceedToDemoCheckout": true
+        }
+      },
+      "meta": {}
+    }
+    ```
+  - `issueCode` có thể có: `PRODUCT_NOT_FOUND`, `UNPUBLISHED`, `OUT_OF_STOCK`, `EXCEEDS_ONLINE_STOCK`, `VARIANT_NOT_FOUND`.
+- `GET /api/v1/shop/cart/:sessionId` — Lấy & re-validate giỏ hàng đã lưu theo `sessionId` (UUID, TTL 30 ngày).
+- `PUT /api/v1/shop/cart/:sessionId` — Lưu giỏ `{ items: [{ productId, variantKey?, variantCode?, color?, size?, quantity }], promotionCode? }` theo `sessionId` và trả về kết quả đã validate đầy đủ như `preview`.
+- `DELETE /api/v1/shop/cart/:sessionId` — Xóa giỏ hàng của `sessionId`.
+
+##### 5. Chương trình Sale & Banner
+- `GET /api/v1/shop/sales` — Query `?page=1&pageSize=20`. Trả `{ promotions: [...], saleProducts: [...] }` (`Promotion` có `channels` chứa `'WEB'` đang hiệu lực + sản phẩm đang giảm giá `salePrice > 0`).
+- `GET /api/v1/shop/banners` — Query `?position=HOME_HERO|HOME_SUB|CATEGORY_TOP|POPUP|NEWS_BANNER&categoryId=...`. Chỉ trả banner `ACTIVE` trong khoảng `[startAt, endAt]` (nếu truyền `categoryId`, lọc theo `targetCategoryId === categoryId` hoặc banner chung `targetCategoryId == ""`), sắp xếp `sortOrder` tăng dần.
+
+##### 6. Tin tức & Chia sẻ bài viết
+- `GET /api/v1/shop/news-categories` — Danh mục tin `ACTIVE` kèm `articleCount`.
+- `GET /api/v1/shop/news` — Query `?categoryId=&search=&tag=&isFeatured=true&page=1&pageSize=12`. Chỉ trả bài viết `PUBLISHED` và `publishedAt <= now`.
+- `GET /api/v1/shop/news/:slugOrId` — Query `?incrementView=true`. Chi tiết bài viết (`contentHtml`, `seo`, `openGraph`, `relatedArticles`, **ẩn `authorId`**, chỉ trả `authorName`; `404 NEWS_NOT_FOUND`).
+- `POST /api/v1/shop/news/:idOrSlug/share` — Tăng `shareCount += 1`, trả `{ articleId, slug, shareCount, openGraph }`.
+
+##### 7. Liên hệ / Tư vấn
+- `POST /api/v1/shop/contacts` — Rate limit riêng (20 req / 15 phút).
+  - Body: `{ "fullName": "...", "phone": "...", "email"?: "...", "subject"?: "...", "message": "...", "productId"?: "", "sourceUrl"?: "" }`. Nếu có `productId`, server tự lưu snapshot `productCode`, `productName`.
+  - Response `201`: `{ "data": { "_id", "code": "LH-0001", "status": "NEW", "createdAt": "..." } }`.
+
+#### C. CMS Shop Admin APIs (`/api/v1/cms/shop/...`, role `CEO | ADMIN | MARKETING`)
+- **Cloudinary Signed Upload**:
+  - `POST /api/v1/cms/shop/media/signature` — Body `{ "folder"?: "11sport/products | 11sport/banners | 11sport/news | 11sport/brand | 11sport/general", "publicId"?: "..." }`. Trả `{ cloudName, apiKey, timestamp, folder, signature, uploadUrl }` ký SHA-1 từ `CLOUDINARY_API_SECRET`. Lỗi `503 CLOUDINARY_NOT_CONFIGURED` nếu thiếu env Cloudinary.
+- **Kho Online & Sản phẩm Web**:
+  - `GET /api/v1/cms/shop/products` — Query `?search=&categoryId=&brandId=&publishStatus=ALL|PUBLISHED|UNPUBLISHED&onlineStockStatus=ALL|IN_STOCK|OUT_OF_STOCK|HAS_ONLINE_NO_LISTING&onSale=true|false&page=1&pageSize=20`. Trả kèm `stockFloor1`, `stockFloor2`, `stockOnline`, `meta.summary`.
+  - `GET /api/v1/cms/shop/products/:productId` — Chi tiết `product` + `listing`.
+  - `PUT /api/v1/cms/shop/products/:productId` — Tạo/cập nhật `ShopProductListing` (`isPublished`, `slug`, `thumbnail`, `galleryImages`, `videoUrl`, `badgeText`, `warrantyInfo`, `shortDescription`, `descriptionHtml`, `specs`, `salePrice`, `saleStartAt`, `saleEndAt`, `variantShopConfigs`, `isFeatured`, `isBestSeller`, `isNewArrival`, `sortOrder`, `tags`, `seoTitle`, `seoDescription`, `seoKeywords`). Lỗi `409 DUPLICATE_SLUG`, `400 INVALID_SALE_PRICE`.
+  - `PATCH /api/v1/cms/shop/products/:productId/publish` — Body `{ "isPublished": true | false }`.
+- **Banner**:
+  - `GET /api/v1/cms/shop/banners`, `POST /api/v1/cms/shop/banners` (`title`, `subtitle?`, `position`, `targetCategoryId?`, `openInNewTab?`, `imageUrl`, `mobileImageUrl?`, `linkUrl?`, `linkText?`, `sortOrder?`, `status?`, `startAt?`, `endAt?`), `PATCH /api/v1/cms/shop/banners/reorder` (`{ items: [{ id, sortOrder }] }`), `PATCH /api/v1/cms/shop/banners/:id`, `DELETE /api/v1/cms/shop/banners/:id`.
+- **Danh mục Tin tức & Bài viết**:
+  - `GET / POST / PATCH / DELETE` `/api/v1/cms/shop/news-categories` (`409 NEWS_CATEGORY_HAS_ARTICLES` nếu đang có bài viết).
+  - `GET /api/v1/cms/shop/news`, `GET /api/v1/cms/shop/news/:id`, `POST /api/v1/cms/shop/news`, `PATCH /api/v1/cms/shop/news/:id`, `DELETE /api/v1/cms/shop/news/:id`.
+- **Liên hệ khách hàng**:
+  - `GET /api/v1/cms/shop/contacts` (`?status=NEW|PROCESSING|DONE|SPAM&search=&page=&pageSize=`, trả kèm `productCode`, `productName`), `PATCH /api/v1/cms/shop/contacts/:id` (`{ status?, staffNote? }`), `DELETE /api/v1/cms/shop/contacts/:id`.
+- **Cấu hình Website (`SiteSettings`)**:
+  - `GET /api/v1/cms/shop/settings`, `PUT /api/v1/cms/shop/settings` (hỗ trợ `announcementBar`, `copyrightText`, `addresses`, `socials`, `policies`, `seo`).
+- **Mở rộng Khuyến mãi (`Promotion`)**:
+  - `POST /api/v1/promotions`, `PATCH /api/v1/promotions/:id` hỗ trợ `channels` (`("POS" | "WEB")[]`, mặc định `["POS"]`), `requireCode` (`boolean`, mặc định `false`), `bannerImage`. Role `MARKETING` được quản lý khuyến mãi khi `channels` chỉ gồm `["WEB"]` (chặn `403 PROMOTION_FORBIDDEN` với `POS`).
+  - `POST /api/v1/promotions/evaluate` hỗ trợ `channel: "POS" | "WEB"` (mặc định `"POS"`) và `promotionCode` (tùy chọn).
+
+#### D. Mã lỗi mới (Shop & Kho Online)
+`SHOP_CMS_FORBIDDEN` (403), `SHOP_PRODUCT_NOT_FOUND` (404), `DUPLICATE_SLUG` (409), `INVALID_SALE_PRICE` (400), `INVALID_SESSION_ID` (400), `BANNER_NOT_FOUND` (404), `INVALID_BANNER_POSITION` (400), `NEWS_CATEGORY_NOT_FOUND` (404), `NEWS_CATEGORY_HAS_ARTICLES` (409), `NEWS_NOT_FOUND` (404), `CONTACT_NOT_FOUND` (404), `INVALID_CONTACT_STATUS` (400), `CLOUDINARY_NOT_CONFIGURED` (503).

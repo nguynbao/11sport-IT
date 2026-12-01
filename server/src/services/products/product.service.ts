@@ -1,4 +1,4 @@
-import { categoryRepo, productRepo, stockMovementRepo } from "../../repositories";
+import { categoryRepo, productRepo, shopProductListingRepo, stockMovementRepo } from "../../repositories";
 import { ApiError } from "../../shared/errors";
 import { ServiceContext } from "../../shared/http";
 import { created as createdResult, ok, ServiceResult } from "../../shared/result";
@@ -63,13 +63,14 @@ async function createNewSchemeProduct(ctx: ServiceContext, body: any) {
       const upsertedColor = body.color !== undefined ? String(body.color).trim() : '';
       const upsertedSize = body.size !== undefined ? String(body.size).trim().toUpperCase() : '';
       const upsertedQty = Math.max(0, Math.round(Number(body.quantity) || 0));
-      let nextFloors: { stockFloor1: number; stockFloor2: number; stock: number; variants: any[] };
+      let nextFloors: { stockFloor1: number; stockFloor2: number; stockOnline: number; stock: number; variants: any[] };
       if (Array.isArray(body.variants) && body.variants.length > 0) {
         const mapped = body.variants.map((rv: any) => {
           const vFloor = normalizeFloor(rv?.targetWarehouse ?? body.targetWarehouse);
           const vQty = Math.max(0, Math.round(Number(rv?.quantity ?? rv?.stock ?? 0)));
           const vF1 = rv?.stockFloor1 !== undefined ? Math.max(0, Math.round(Number(rv.stockFloor1) || 0)) : vFloor === 'FLOOR_1' ? vQty : 0;
           const vF2 = rv?.stockFloor2 !== undefined ? Math.max(0, Math.round(Number(rv.stockFloor2) || 0)) : vFloor === 'FLOOR_2' ? vQty : 0;
+          const vOnline = rv?.stockOnline !== undefined ? Math.max(0, Math.round(Number(rv.stockOnline) || 0)) : vFloor === 'ONLINE' ? vQty : 0;
           return {
             color: String(rv?.color || '').trim(),
             colorCode: rv?.colorCode ? String(rv.colorCode).trim().toUpperCase() : undefined,
@@ -79,7 +80,8 @@ async function createNewSchemeProduct(ctx: ServiceContext, body: any) {
             costPrice: parseMoneyField(rv?.costPrice, 'variants.costPrice', 'INVALID_COST_PRICE', 'Giá gốc biến thể'),
             stockFloor1: vF1,
             stockFloor2: vF2,
-            stock: vF1 + vF2,
+            stockOnline: vOnline,
+            stock: vF1 + vF2 + vOnline,
           };
         });
         nextFloors = summarizeVariants([...getFloorStocks(duplicate).variants, ...mapped], duplicate.code, {
@@ -100,6 +102,7 @@ async function createNewSchemeProduct(ctx: ServiceContext, body: any) {
         variants: nextFloors.variants,
         stockFloor1: nextFloors.stockFloor1,
         stockFloor2: nextFloors.stockFloor2,
+        stockOnline: nextFloors.stockOnline,
         stock: nextFloors.stock,
       };
       const upPrice = parseMoneyField(body.sellingPrice, 'sellingPrice', 'INVALID_PRICE', 'Giá bán') ?? 0;
@@ -166,6 +169,8 @@ async function createNewSchemeProduct(ctx: ServiceContext, body: any) {
       v.stockFloor1 !== undefined ? Math.max(0, Math.round(Number(v.stockFloor1) || 0)) : targetFloor === 'FLOOR_1' ? qty : 0;
     const f2 =
       v.stockFloor2 !== undefined ? Math.max(0, Math.round(Number(v.stockFloor2) || 0)) : targetFloor === 'FLOOR_2' ? qty : 0;
+    const fOnline =
+      v.stockOnline !== undefined ? Math.max(0, Math.round(Number(v.stockOnline) || 0)) : targetFloor === 'ONLINE' ? qty : 0;
     const vSelling = parseMoneyField(v.sellingPrice, 'variants.sellingPrice', 'INVALID_PRICE', 'Giá bán biến thể');
     const vCost = parseMoneyField(v.costPrice, 'variants.costPrice', 'INVALID_COST_PRICE', 'Giá gốc biến thể');
     return {
@@ -180,7 +185,8 @@ async function createNewSchemeProduct(ctx: ServiceContext, body: any) {
       ...(vCost !== undefined ? { costPrice: vCost } : {}),
       stockFloor1: f1,
       stockFloor2: f2,
-      stock: f1 + f2,
+      stockOnline: fOnline,
+      stock: f1 + f2 + fOnline,
     };
   });
 
@@ -209,6 +215,7 @@ async function createNewSchemeProduct(ctx: ServiceContext, body: any) {
             variants: [],
             stockFloor1: targetFloor === 'FLOOR_1' ? qty : 0,
             stockFloor2: targetFloor === 'FLOOR_2' ? qty : 0,
+            stockOnline: targetFloor === 'ONLINE' ? qty : 0,
             stock: qty,
           };
         })();
@@ -242,6 +249,7 @@ async function createNewSchemeProduct(ctx: ServiceContext, body: any) {
       variants: summary.variants,
       stockFloor1: summary.stockFloor1,
       stockFloor2: summary.stockFloor2,
+      stockOnline: summary.stockOnline,
       stock: summary.stock,
       parentSetProductId: cleanParentSetId,
       packSize: cleanParentSetId ? Math.max(0, Math.round(Number(body.packSize) || 0)) : 0,
@@ -434,6 +442,7 @@ export async function lookupProducts(ctx: ServiceContext, query: any): Promise<S
           variants: presentVariants(hit.product, floors.variants, hideCost),
           stockFloor1: floors.stockFloor1,
           stockFloor2: floors.stockFloor2,
+          stockOnline: floors.stockOnline,
           stock: floors.stock,
         },
         variant: variantOut,
@@ -478,6 +487,7 @@ export async function listProducts(ctx: ServiceContext, query: any): Promise<Ser
             barcode: vCode,
             stockFloor1: v.stockFloor1,
             stockFloor2: isSalesRole ? 0 : v.stockFloor2,
+            stockOnline: isSalesRole ? 0 : (v.stockOnline || 0),
             stock: isSalesRole ? v.stockFloor1 : v.stock,
           };
         });
@@ -491,6 +501,7 @@ export async function listProducts(ctx: ServiceContext, query: any): Promise<Ser
           categoryId: cat?._id ? String(cat._id) : p.categoryId,
           stockFloor1: floors.stockFloor1,
           stockFloor2: isSalesRole ? 0 : floors.stockFloor2,
+          stockOnline: isSalesRole ? 0 : floors.stockOnline,
           stock: isSalesRole ? floors.stockFloor1 : floors.stock,
           ...setLinkInfo,
           ...(hideCost ? {} : { costPrice: Number(costPrice) || 0 }),
@@ -539,6 +550,7 @@ export async function listProducts(ctx: ServiceContext, query: any): Promise<Ser
     const totalStock = filtered.reduce((sum, p) => sum + (Number(p.stock) || 0), 0);
     const totalFloor1Qty = filtered.reduce((sum, p) => sum + (Number(p.stockFloor1) || 0), 0);
     const totalFloor2Qty = filtered.reduce((sum, p) => sum + (Number(p.stockFloor2) || 0), 0);
+    const totalOnlineQty = filtered.reduce((sum, p) => sum + (Number(p.stockOnline) || 0), 0);
     const totalCostInventoryValue = hideCost
       ? 0
       : filtered.reduce((sum, p) => sum + (Number(p.stock) || 0) * (Number(p.costPrice) || 0), 0);
@@ -555,6 +567,7 @@ export async function listProducts(ctx: ServiceContext, query: any): Promise<Ser
         totalStock,
         totalFloor1Qty,
         totalFloor2Qty,
+        totalOnlineQty,
         totalCostInventoryValue,
         totalSellInventoryValue,
         totalExpectedMargin: totalSellInventoryValue - totalCostInventoryValue,
@@ -692,6 +705,12 @@ export async function createProduct(ctx: ServiceContext, body: any): Promise<Ser
                 : targetFloor === 'FLOOR_2'
                 ? vQty
                 : 0;
+            const vOnline =
+              rv.stockOnline !== undefined
+                ? Math.max(0, Math.round(Number(rv.stockOnline) || 0))
+                : targetFloor === 'ONLINE'
+                ? vQty
+                : 0;
             const childCode = generateVariantProductCode(code, vColor, vSize);
             return {
               color: vColor,
@@ -702,7 +721,8 @@ export async function createProduct(ctx: ServiceContext, body: any): Promise<Ser
               barcode: childCode,
               stockFloor1: vF1,
               stockFloor2: vF2,
-              stock: vF1 + vF2,
+              stockOnline: vOnline,
+              stock: vF1 + vF2 + vOnline,
             };
           })
         : null;
@@ -757,6 +777,7 @@ export async function createProduct(ctx: ServiceContext, body: any): Promise<Ser
             variants: sum.variants,
             stockFloor1: sum.stockFloor1,
             stockFloor2: sum.stockFloor2,
+            stockOnline: sum.stockOnline,
             stock: sum.stock,
           };
         } else {
@@ -774,6 +795,7 @@ export async function createProduct(ctx: ServiceContext, body: any): Promise<Ser
             variants: floorResult.variants,
             stockFloor1: floorResult.stockFloor1,
             stockFloor2: floorResult.stockFloor2,
+            stockOnline: floorResult.stockOnline,
             stock: floorResult.stock,
           };
         }
@@ -782,6 +804,7 @@ export async function createProduct(ctx: ServiceContext, body: any): Promise<Ser
           variants: workingProd.variants,
           stockFloor1: workingProd.stockFloor1,
           stockFloor2: workingProd.stockFloor2,
+          stockOnline: workingProd.stockOnline,
           stock: workingProd.stock,
           barcode: existing.barcode || existing.code,
         };
@@ -845,6 +868,7 @@ export async function createProduct(ctx: ServiceContext, body: any): Promise<Ser
             barcode: singleVariantCode,
             stockFloor1: targetFloor === 'FLOOR_1' ? qty : 0,
             stockFloor2: targetFloor === 'FLOOR_2' ? qty : 0,
+            stockOnline: targetFloor === 'ONLINE' ? qty : 0,
             stock: qty,
           },
         ]
@@ -857,6 +881,7 @@ export async function createProduct(ctx: ServiceContext, body: any): Promise<Ser
             variants: [],
             stockFloor1: targetFloor === 'FLOOR_1' ? qty : 0,
             stockFloor2: targetFloor === 'FLOOR_2' ? qty : 0,
+            stockOnline: targetFloor === 'ONLINE' ? qty : 0,
             stock: qty,
           };
 
@@ -880,6 +905,7 @@ export async function createProduct(ctx: ServiceContext, body: any): Promise<Ser
       variants: initialSummary.variants,
       stockFloor1: initialSummary.stockFloor1,
       stockFloor2: initialSummary.stockFloor2,
+      stockOnline: initialSummary.stockOnline,
       stock: initialSummary.stock,
       parentSetProductId: cleanParentSetId,
       packSize: cleanPackSize,
@@ -929,6 +955,7 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
       stock,
       stockFloor1,
       stockFloor2,
+      stockOnline,
       variants: rawVariants,
       allowDirectStock,
       name,
@@ -980,6 +1007,7 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
     let stockDelta = 0;
     let deltaFloor1 = 0;
     let deltaFloor2 = 0;
+    let deltaOnline = 0;
     const currentFloors = getFloorStocks(product);
     const balanceBefore = currentFloors.stock;
 
@@ -1060,7 +1088,7 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
 
     // BR-05: Chỉ cho phép Admin sửa trực tiếp tồn kho từ CMS khi truyền allowDirectStock = true
     const hasVariantsEdit = Array.isArray(rawVariants);
-    const hasFloorEdit = stockFloor1 !== undefined || stockFloor2 !== undefined;
+    const hasFloorEdit = stockFloor1 !== undefined || stockFloor2 !== undefined || stockOnline !== undefined;
     const hasStockEdit = stock !== undefined && Number(stock) !== balanceBefore;
 
     if (hasVariantsEdit || hasFloorEdit || hasStockEdit) {
@@ -1092,25 +1120,38 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
         );
         deltaFloor1 = sum.stockFloor1 - currentFloors.stockFloor1;
         deltaFloor2 = sum.stockFloor2 - currentFloors.stockFloor2;
+        deltaOnline = sum.stockOnline - currentFloors.stockOnline;
         stockDelta = sum.stock - balanceBefore;
         updateData.variants = sum.variants;
         updateData.stockFloor1 = sum.stockFloor1;
         updateData.stockFloor2 = sum.stockFloor2;
+        updateData.stockOnline = sum.stockOnline;
         updateData.stock = sum.stock;
       } else if (hasFloorEdit) {
         const nextF1 =
           stockFloor1 !== undefined ? Math.round(Number(stockFloor1)) : currentFloors.stockFloor1;
         const nextF2 =
           stockFloor2 !== undefined ? Math.round(Number(stockFloor2)) : currentFloors.stockFloor2;
-        if (isNaN(nextF1) || nextF1 < 0 || isNaN(nextF2) || nextF2 < 0) {
-          throw new ApiError(400, 'INVALID_QUANTITY', 'Số lượng tồn kho từng tầng phải là số nguyên không âm');
+        const nextOnline =
+          stockOnline !== undefined ? Math.round(Number(stockOnline)) : currentFloors.stockOnline;
+        if (
+          isNaN(nextF1) ||
+          nextF1 < 0 ||
+          isNaN(nextF2) ||
+          nextF2 < 0 ||
+          isNaN(nextOnline) ||
+          nextOnline < 0
+        ) {
+          throw new ApiError(400, 'INVALID_QUANTITY', 'Số lượng tồn kho từng kho phải là số nguyên không âm');
         }
-        const newStock = nextF1 + nextF2;
+        const newStock = nextF1 + nextF2 + nextOnline;
         deltaFloor1 = nextF1 - currentFloors.stockFloor1;
         deltaFloor2 = nextF2 - currentFloors.stockFloor2;
+        deltaOnline = nextOnline - currentFloors.stockOnline;
         stockDelta = newStock - balanceBefore;
         updateData.stockFloor1 = nextF1;
         updateData.stockFloor2 = nextF2;
+        updateData.stockOnline = nextOnline;
         updateData.stock = newStock;
         if (currentFloors.variants.length === 1) {
           updateData.variants = [
@@ -1118,6 +1159,7 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
               ...currentFloors.variants[0],
               stockFloor1: nextF1,
               stockFloor2: nextF2,
+              stockOnline: nextOnline,
               stock: newStock,
             },
           ];
@@ -1130,14 +1172,21 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
         stockDelta = newStock - balanceBefore;
         let nextF1 = currentFloors.stockFloor1 + stockDelta;
         let nextF2 = currentFloors.stockFloor2;
+        let nextOnline = currentFloors.stockOnline;
         if (nextF1 < 0) {
-          nextF2 = Math.max(0, nextF2 + nextF1);
+          nextF2 = nextF2 + nextF1;
           nextF1 = 0;
+        }
+        if (nextF2 < 0) {
+          nextOnline = Math.max(0, nextOnline + nextF2);
+          nextF2 = 0;
         }
         deltaFloor1 = nextF1 - currentFloors.stockFloor1;
         deltaFloor2 = nextF2 - currentFloors.stockFloor2;
+        deltaOnline = nextOnline - currentFloors.stockOnline;
         updateData.stockFloor1 = nextF1;
         updateData.stockFloor2 = nextF2;
+        updateData.stockOnline = nextOnline;
         updateData.stock = newStock;
         if (currentFloors.variants.length === 1) {
           updateData.variants = [
@@ -1145,6 +1194,7 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
               ...currentFloors.variants[0],
               stockFloor1: nextF1,
               stockFloor2: nextF2,
+              stockOnline: nextOnline,
               stock: newStock,
             },
           ];
@@ -1332,15 +1382,16 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
       }
     }
 
-    if ((deltaFloor1 !== 0 || deltaFloor2 !== 0) && updated) {
+    if ((deltaFloor1 !== 0 || deltaFloor2 !== 0 || deltaOnline !== 0) && updated) {
       const actorId = ctx.user?.userId || 'ADMIN';
       const actorName = ctx.user?.fullName || 'Quản lý kho (CMS)';
       const actorRole = inferActorRole(ctx.user?.role, actorId, actorName);
       let runningBalance = balanceBefore;
 
-      const floorChanges: { floor: 'FLOOR_1' | 'FLOOR_2'; delta: number }[] = [];
+      const floorChanges: { floor: 'FLOOR_1' | 'FLOOR_2' | 'ONLINE'; delta: number }[] = [];
       if (deltaFloor1 !== 0) floorChanges.push({ floor: 'FLOOR_1', delta: deltaFloor1 });
       if (deltaFloor2 !== 0) floorChanges.push({ floor: 'FLOOR_2', delta: deltaFloor2 });
+      if (deltaOnline !== 0) floorChanges.push({ floor: 'ONLINE', delta: deltaOnline });
 
       for (const fc of floorChanges) {
         const isImport = fc.delta > 0;
@@ -1376,6 +1427,7 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
         variants: updatedFloors.variants,
         stockFloor1: updatedFloors.stockFloor1,
         stockFloor2: updatedFloors.stockFloor2,
+        stockOnline: updatedFloors.stockOnline,
         stock: updatedFloors.stock,
       }, {});
 }
@@ -1392,6 +1444,11 @@ export async function deleteProduct(ctx: ServiceContext, id: string): Promise<Se
     const movements = await stockMovementRepo.find({ productId: String(product._id) });
     for (const m of movements) {
       await stockMovementRepo.deleteById(m._id);
+    }
+
+    const shopListing = await shopProductListingRepo.findOne({ productId: String(product._id) });
+    if (shopListing) {
+      await shopProductListingRepo.deleteById(shopListing._id);
     }
 
     await productRepo.deleteById(product._id);

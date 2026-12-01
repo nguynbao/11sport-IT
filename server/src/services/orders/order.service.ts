@@ -585,6 +585,7 @@ async function applyPaidOrderSideEffects(
       variants: nextFloors.variants,
       stockFloor1: nextFloors.stockFloor1,
       stockFloor2: nextFloors.stockFloor2,
+      stockOnline: nextFloors.stockOnline,
       stock: nextFloors.stock,
     });
 

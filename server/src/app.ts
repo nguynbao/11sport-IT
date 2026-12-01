@@ -60,9 +60,16 @@ export function createApp() {
     keyPrefix: 'api',
     message: 'Hệ thống đang nhận quá nhiều yêu cầu, vui lòng thao tác chậm lại.',
   });
+  const shopContactRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    keyPrefix: 'shop-contact',
+    message: 'Bạn đã gửi quá nhiều yêu cầu liên hệ. Vui lòng thử lại sau 15 phút.',
+  });
 
   app.use('/api/v1/auth/login', authRateLimiter);
   app.use('/api/v1/auth/change-password', authRateLimiter);
+  app.use('/api/v1/shop/contacts', shopContactRateLimiter);
   app.use('/api/v1', apiRateLimiter);
   app.use(attachUserContext);
 

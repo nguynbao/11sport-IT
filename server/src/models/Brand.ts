@@ -10,6 +10,7 @@ export interface IBrand extends Document {
   /** BrandCode 2–4 ký tự A-Z0-9, dùng trong mã sản phẩm */
   code: string;
   name: string;
+  logoUrl?: string;
   status: BrandStatus;
   /** Tên gọi khác để nhận diện khi import / chuyển đổi dữ liệu */
   aliases: string[];
@@ -23,6 +24,7 @@ const BrandSchema = new Schema<IBrand>(
   {
     code: { type: String, required: true, unique: true, trim: true, uppercase: true },
     name: { type: String, required: true, trim: true },
+    logoUrl: { type: String, default: '', trim: true },
     status: { type: String, enum: ['ACTIVE', 'INACTIVE'], required: true, default: 'ACTIVE' },
     aliases: { type: [String], default: [] },
     categoryIds: { type: [String], default: [], index: true },

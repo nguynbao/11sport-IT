@@ -74,7 +74,7 @@ export async function listCategories(query: any): Promise<ServiceResult> {
 
 export async function createCategory(ctx: ServiceContext, body: any): Promise<ServiceResult> {
   requireCategoryManager(ctx.user?.role);
-    const { code, name, status, skuCode } = body || {};
+    const { code, name, status, skuCode, imageUrl, sortOrder } = body || {};
     if (!code || !name) {
       throw new ApiError(400, 'VALIDATION_ERROR', 'Mã và tên category là bắt buộc', {
         code: !code ? 'Bắt buộc' : '',
@@ -110,6 +110,8 @@ export async function createCategory(ctx: ServiceContext, body: any): Promise<Se
       code: normalizedCode,
       skuCode: finalSku,
       name: String(name).trim(),
+      imageUrl: imageUrl !== undefined ? String(imageUrl || '').trim() : '',
+      sortOrder: sortOrder !== undefined ? Math.round(Number(sortOrder) || 0) : 0,
       status: status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
     });
 
@@ -123,7 +125,7 @@ export async function updateCategory(ctx: ServiceContext, id: string, body: any)
       throw new ApiError(404, 'CATEGORY_NOT_FOUND', 'Không tìm thấy category');
     }
 
-    const { code, name, status, skuCode, allowRecode } = body || {};
+    const { code, name, status, skuCode, allowRecode, imageUrl, sortOrder } = body || {};
     const updateData: Record<string, any> = {};
 
     if (code !== undefined) {
@@ -168,6 +170,8 @@ export async function updateCategory(ctx: ServiceContext, id: string, body: any)
       }
       updateData.status = status;
     }
+    if (imageUrl !== undefined) updateData.imageUrl = String(imageUrl || '').trim();
+    if (sortOrder !== undefined) updateData.sortOrder = Math.round(Number(sortOrder) || 0);
 
     const updated = await categoryRepo.updateById(id, updateData);
 

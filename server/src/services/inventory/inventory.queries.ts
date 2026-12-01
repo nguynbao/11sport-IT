@@ -190,6 +190,7 @@ export async function getInventoryReport(ctx: ServiceContext, query: any): Promi
         currentStock: floors.stock,
         stockFloor1: floors.stockFloor1,
         stockFloor2: floors.stockFloor2,
+        stockOnline: floors.stockOnline,
       };
     });
 
@@ -200,6 +201,7 @@ export async function getInventoryReport(ctx: ServiceContext, query: any): Promi
         acc.totalSoldQty += r.soldQty;
         acc.totalAdjustedAndReturnedQty += r.adjustedAndReturnedQty;
         acc.totalClosingStock += r.closingStock;
+        acc.totalOnlineQty += r.stockOnline;
         return acc;
       },
       {
@@ -208,6 +210,7 @@ export async function getInventoryReport(ctx: ServiceContext, query: any): Promi
         totalSoldQty: 0,
         totalAdjustedAndReturnedQty: 0,
         totalClosingStock: 0,
+        totalOnlineQty: 0,
       }
     );
 

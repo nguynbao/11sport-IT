@@ -178,6 +178,7 @@ export async function createReturnExchange(ctx: ServiceContext, body: any): Prom
               variants: prod.variants,
               stockFloor1: prod.stockFloor1,
               stockFloor2: prod.stockFloor2,
+              stockOnline: prod.stockOnline,
               stock: prod.stock,
               costPrice: prod.costPrice,
             })
@@ -239,6 +240,7 @@ export async function createReturnExchange(ctx: ServiceContext, body: any): Prom
                 variants: nextFloors.variants,
                 stockFloor1: nextFloors.stockFloor1,
                 stockFloor2: nextFloors.stockFloor2,
+                stockOnline: nextFloors.stockOnline,
                 stock: nextFloors.stock,
               });
 
@@ -298,6 +300,7 @@ export async function createReturnExchange(ctx: ServiceContext, body: any): Prom
               variants: nextFloors.variants,
               stockFloor1: nextFloors.stockFloor1,
               stockFloor2: nextFloors.stockFloor2,
+              stockOnline: nextFloors.stockOnline,
               stock: nextFloors.stock,
             });
 

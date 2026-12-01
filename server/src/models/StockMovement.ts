@@ -23,12 +23,12 @@ export interface IStockMovement extends Document {
   quantityChange: number;
   balanceBefore: number;
   balanceAfter: number;
-  /** Kho liên quan (FLOOR_1 | FLOOR_2) */
-  warehouseLocation?: 'FLOOR_1' | 'FLOOR_2';
-  /** Kho nguồn khi xuất chuyển tầng (TRANSFER) */
-  fromWarehouse?: 'FLOOR_1' | 'FLOOR_2';
-  /** Kho đích khi xuất chuyển tầng (TRANSFER) */
-  toWarehouse?: 'FLOOR_1' | 'FLOOR_2';
+  /** Kho liên quan (FLOOR_1 | FLOOR_2 | ONLINE) */
+  warehouseLocation?: 'FLOOR_1' | 'FLOOR_2' | 'ONLINE';
+  /** Kho nguồn khi xuất chuyển kho (TRANSFER) */
+  fromWarehouse?: 'FLOOR_1' | 'FLOOR_2' | 'ONLINE';
+  /** Kho đích khi xuất chuyển kho (TRANSFER) */
+  toWarehouse?: 'FLOOR_1' | 'FLOOR_2' | 'ONLINE';
   referenceType: 'IMPORT_RECEIPT' | 'ORDER' | 'RETURN_EXCHANGE' | 'ADJUSTMENT' | 'TRANSFER';
   referenceId: string;
   referenceCode: string;

@@ -13,7 +13,7 @@ export async function transferStock(ctx: ServiceContext, body: any): Promise<Ser
       throw new ApiError(
         403,
         'TRANSFER_FORBIDDEN',
-        'Chỉ Quản lý/Admin mới được tạo Phiếu xuất kho chuyển tầng (Kho Tầng 1 ↔ Kho Tầng 2)'
+        'Chỉ Quản lý/Admin mới được tạo Phiếu xuất kho chuyển kho (Kho Tầng 1 / Kho Tầng 2 / Kho Online)'
       );
     }
 
@@ -44,7 +44,7 @@ export async function transferStock(ctx: ServiceContext, body: any): Promise<Ser
       throw new ApiError(
         400,
         'INVALID_WAREHOUSE_TRANSFER',
-        'Kho xuất và Kho nhận phải khác nhau (Kho Tầng 1 → Kho Tầng 2 hoặc Kho Tầng 2 → Kho Tầng 1)'
+        'Kho xuất và Kho nhận phải khác nhau (Kho Tầng 1 / Kho Tầng 2 / Kho Online)'
       );
     }
 
@@ -79,7 +79,12 @@ export async function transferStock(ctx: ServiceContext, body: any): Promise<Ser
       }
 
       const vStocks = getVariantFloorStocks(product, plan.color, plan.size);
-      const sourceAvailable = fromFloor === 'FLOOR_1' ? vStocks.stockFloor1 : vStocks.stockFloor2;
+      const sourceAvailable =
+        fromFloor === 'FLOOR_1'
+          ? vStocks.stockFloor1
+          : fromFloor === 'FLOOR_2'
+          ? vStocks.stockFloor2
+          : vStocks.stockOnline;
       if (sourceAvailable < plan.qty) {
         const displayName = formatProductWithVariant(product.name, plan.color, plan.size);
         throw new ApiError(
@@ -123,6 +128,7 @@ export async function transferStock(ctx: ServiceContext, body: any): Promise<Ser
         variants: afterTargetAdd.variants,
         stockFloor1: afterTargetAdd.stockFloor1,
         stockFloor2: afterTargetAdd.stockFloor2,
+        stockOnline: afterTargetAdd.stockOnline,
         stock: afterTargetAdd.stock,
       });
       updatedProducts.push(updatedProduct);

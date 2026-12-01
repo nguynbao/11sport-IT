@@ -123,7 +123,7 @@ export async function listBrands(query: any): Promise<ServiceResult> {
 
 export async function createBrand(ctx: ServiceContext, body: any): Promise<ServiceResult> {
   requireBrandManager(ctx.user?.role);
-    const { code, name, categoryIds, aliases, status } = body || {};
+    const { code, name, categoryIds, aliases, status, logoUrl } = body || {};
     const cleanName = String(name || '').trim();
     const catIds = await validateCategoryIds(categoryIds);
     if (!cleanName || catIds.length === 0) {
@@ -149,6 +149,7 @@ export async function createBrand(ctx: ServiceContext, body: any): Promise<Servi
     const created = await brandRepo.create({
       code: finalCode,
       name: cleanName,
+      logoUrl: logoUrl !== undefined ? String(logoUrl || '').trim() : '',
       status: status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       aliases: cleanAliases(aliases),
       categoryIds: catIds,
@@ -161,7 +162,7 @@ export async function updateBrand(ctx: ServiceContext, id: string, body: any): P
   requireBrandManager(ctx.user?.role);
     const brand = await brandRepo.findById(id);
     if (!brand) throw new ApiError(404, 'BRAND_NOT_FOUND', 'Không tìm thấy thương hiệu');
-    const { code, name, categoryIds, aliases, status, allowRecode } = body || {};
+    const { code, name, categoryIds, aliases, status, allowRecode, logoUrl } = body || {};
     const counts = await countProductsByBrand();
     const usage = brandUsage(brand, counts);
     const update: Record<string, any> = {};
@@ -199,6 +200,7 @@ export async function updateBrand(ctx: ServiceContext, id: string, body: any): P
       update.name = cleanName;
     }
     if (aliases !== undefined) update.aliases = cleanAliases(aliases);
+    if (logoUrl !== undefined) update.logoUrl = String(logoUrl || '').trim();
     if (status !== undefined) {
       if (!['ACTIVE', 'INACTIVE'].includes(status)) {
         throw new ApiError(400, 'INVALID_STATUS', 'Trạng thái phải là ACTIVE hoặc INACTIVE');

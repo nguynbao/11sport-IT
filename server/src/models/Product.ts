@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
-export type WarehouseFloor = 'FLOOR_1' | 'FLOOR_2';
+export type WarehouseFloor = 'FLOOR_1' | 'FLOOR_2' | 'ONLINE';
 
 export interface IProductVariant {
   variantKey: string;
@@ -23,6 +23,7 @@ export interface IProductVariant {
   legacyVariantCodes?: string[];
   stockFloor1: number;
   stockFloor2: number;
+  stockOnline?: number;
   stock: number;
 }
 
@@ -56,7 +57,9 @@ export interface IProduct extends Document {
   stockFloor1?: number;
   /** Tồn Kho Tầng 2 (tổng các biến thể) */
   stockFloor2?: number;
-  /** Tổng tồn kho (= stockFloor1 + stockFloor2) */
+  /** Tồn Kho Online (tổng các biến thể bán trên Website Shop) */
+  stockOnline?: number;
+  /** Tổng tồn kho (= stockFloor1 + stockFloor2 + stockOnline) */
   stock: number;
   /** ID của Sản phẩm Bộ/Hộp/Ống gốc liên kết với sản phẩm lẻ này (nếu có) */
   parentSetProductId?: string;
@@ -84,6 +87,7 @@ const ProductVariantSchema = new Schema<IProductVariant>(
     legacyVariantCodes: { type: [String], default: undefined },
     stockFloor1: { type: Number, default: 0, min: 0 },
     stockFloor2: { type: Number, default: 0, min: 0 },
+    stockOnline: { type: Number, default: 0, min: 0 },
     stock: { type: Number, default: 0, min: 0 },
   },
   { _id: false }
@@ -112,6 +116,7 @@ const ProductSchema = new Schema<IProduct>(
     variants: { type: [ProductVariantSchema], default: [] },
     stockFloor1: { type: Number, default: 0 },
     stockFloor2: { type: Number, default: 0 },
+    stockOnline: { type: Number, default: 0 },
     stock: { type: Number, required: true, default: 0 },
     parentSetProductId: { type: String, default: '', trim: true },
     packSize: { type: Number, default: 0, min: 0 },

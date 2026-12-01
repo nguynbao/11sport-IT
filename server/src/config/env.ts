@@ -47,4 +47,13 @@ export const env = {
   get keepAliveIntervalMin(): string | undefined {
     return process.env.KEEP_ALIVE_INTERVAL_MIN;
   },
+  get cloudinaryCloudName(): string {
+    return (process.env.CLOUDINARY_CLOUD_NAME || '').trim();
+  },
+  get cloudinaryApiKey(): string {
+    return (process.env.CLOUDINARY_API_KEY || '').trim();
+  },
+  get cloudinaryApiSecret(): string {
+    return (process.env.CLOUDINARY_API_SECRET || '').trim();
+  },
 };

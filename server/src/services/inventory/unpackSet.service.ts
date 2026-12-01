@@ -179,7 +179,11 @@ export async function executeUnpackSetToRetail(params: UnpackSetParams): Promise
     : setFloors;
 
   const availableAtTargetFloor =
-    targetFloor === 'FLOOR_2' ? setTargetStocks.stockFloor2 : setTargetStocks.stockFloor1;
+    targetFloor === 'FLOOR_2'
+      ? setTargetStocks.stockFloor2
+      : targetFloor === 'ONLINE'
+      ? setTargetStocks.stockOnline
+      : setTargetStocks.stockFloor1;
   const availableAtOtherFloor =
     targetFloor === 'FLOOR_2' ? setTargetStocks.stockFloor1 : setTargetStocks.stockFloor2;
 
@@ -231,6 +235,7 @@ export async function executeUnpackSetToRetail(params: UnpackSetParams): Promise
     variants: setDeltaRes.variants,
     stockFloor1: setDeltaRes.stockFloor1,
     stockFloor2: setDeltaRes.stockFloor2,
+    stockOnline: setDeltaRes.stockOnline,
     stock: setDeltaRes.stock,
   });
 
@@ -246,6 +251,7 @@ export async function executeUnpackSetToRetail(params: UnpackSetParams): Promise
     variants: retailDeltaRes.variants,
     stockFloor1: retailDeltaRes.stockFloor1,
     stockFloor2: retailDeltaRes.stockFloor2,
+    stockOnline: retailDeltaRes.stockOnline,
     stock: retailDeltaRes.stock,
   };
   if ((!retailProduct.costPrice || retailProduct.costPrice <= 0) && Number(setProduct.costPrice) > 0) {

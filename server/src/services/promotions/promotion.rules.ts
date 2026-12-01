@@ -59,3 +59,29 @@ export function assertAdminRole(ctx: any) {
   }
 }
 
+export function normalizePromotionChannels(raw: any, fallback: ('POS' | 'WEB')[] = ['POS']): ('POS' | 'WEB')[] {
+  if (!Array.isArray(raw)) return fallback;
+  const set = new Set<'POS' | 'WEB'>();
+  for (const ch of raw) {
+    const up = String(ch || '').trim().toUpperCase();
+    if (up === 'POS' || up === 'WEB') set.add(up);
+  }
+  return set.size > 0 ? Array.from(set) : fallback;
+}
+
+export function assertPromotionChannelPermission(
+  role: string | undefined,
+  channels: ('POS' | 'WEB')[]
+) {
+  const r = String(role || '').toUpperCase();
+  if (r === 'ADMIN' || r === 'CEO') return;
+  if (r === 'MARKETING' && channels.length === 1 && channels[0] === 'WEB') return;
+  throw new ApiError(
+    403,
+    'PROMOTION_FORBIDDEN',
+    r === 'MARKETING'
+      ? 'Marketing chỉ được quản lý chương trình khuyến mãi kênh Website (WEB)'
+      : 'Chỉ Giám đốc (CEO), Quản lý (ADMIN) hoặc Marketing (kênh WEB) mới có quyền quản lý khuyến mãi'
+  );
+}
+

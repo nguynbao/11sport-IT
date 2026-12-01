@@ -16,6 +16,8 @@ import { leaveRequestsRouter } from './leaveRequests';
 import { shiftsRouter } from './shifts';
 import { holidaysRouter } from './holidays';
 import { servicesRouter } from './services';
+import { shopPublicRouter } from './shopPublic';
+import { shopCmsRouter } from './shopCms';
 
 export function createApiRouter(): Router {
   const router = Router();
@@ -36,5 +38,7 @@ export function createApiRouter(): Router {
   router.use(shiftsRouter);
   router.use(holidaysRouter);
   router.use(servicesRouter);
+  router.use(shopPublicRouter);
+  router.use(shopCmsRouter);
   return router;
 }

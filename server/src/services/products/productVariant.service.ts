@@ -150,9 +150,17 @@ export async function buildPatchedVariantsForProduct(
 
     let f1 = prev ? prev.stockFloor1 : 0;
     let f2 = prev ? prev.stockFloor2 : 0;
+    let fOnline = prev ? Number(prev.stockOnline || 0) : 0;
     if (rv?.stockFloor1 !== undefined) f1 = Math.max(0, Math.round(Number(rv.stockFloor1) || 0));
     if (rv?.stockFloor2 !== undefined) f2 = Math.max(0, Math.round(Number(rv.stockFloor2) || 0));
-    if (rv?.stockFloor1 === undefined && rv?.stockFloor2 === undefined && rv?.stock !== undefined && !prev) {
+    if (rv?.stockOnline !== undefined) fOnline = Math.max(0, Math.round(Number(rv.stockOnline) || 0));
+    if (
+      rv?.stockFloor1 === undefined &&
+      rv?.stockFloor2 === undefined &&
+      rv?.stockOnline === undefined &&
+      rv?.stock !== undefined &&
+      !prev
+    ) {
       f1 = Math.max(0, Math.round(Number(rv.stock) || 0));
     }
 
@@ -191,7 +199,8 @@ export async function buildPatchedVariantsForProduct(
         : {}),
       stockFloor1: f1,
       stockFloor2: f2,
-      stock: f1 + f2,
+      stockOnline: fOnline,
+      stock: f1 + f2 + fOnline,
     };
   };
 
@@ -325,10 +334,12 @@ export async function addProductVariant(ctx: ServiceContext, id: string, body: a
       const rawQ = v?.quantity !== undefined ? Math.round(Number(v.quantity)) : 0;
       const rawF1 = v?.stockFloor1 !== undefined ? Math.round(Number(v.stockFloor1)) : undefined;
       const rawF2 = v?.stockFloor2 !== undefined ? Math.round(Number(v.stockFloor2)) : undefined;
+      const rawOnline = v?.stockOnline !== undefined ? Math.round(Number(v.stockOnline)) : undefined;
       if (
         (v?.quantity !== undefined && (isNaN(rawQ) || rawQ < 0)) ||
         (rawF1 !== undefined && (isNaN(rawF1) || rawF1 < 0)) ||
-        (rawF2 !== undefined && (isNaN(rawF2) || rawF2 < 0))
+        (rawF2 !== undefined && (isNaN(rawF2) || rawF2 < 0)) ||
+        (rawOnline !== undefined && (isNaN(rawOnline) || rawOnline < 0))
       ) {
         throw new ApiError(400, 'INVALID_QUANTITY', 'Số lượng tồn kho biến thể phải là số nguyên không âm', {
           quantity: 'Không hợp lệ',
@@ -336,7 +347,8 @@ export async function addProductVariant(ctx: ServiceContext, id: string, body: a
       }
       const f1 = rawF1 !== undefined ? rawF1 : vFloor === 'FLOOR_1' ? rawQ : 0;
       const f2 = rawF2 !== undefined ? rawF2 : vFloor === 'FLOOR_2' ? rawQ : 0;
-      return { f1, f2, stock: f1 + f2 };
+      const fOnline = rawOnline !== undefined ? rawOnline : vFloor === 'ONLINE' ? rawQ : 0;
+      return { f1, f2, fOnline, stock: f1 + f2 + fOnline };
     };
 
     const current = getFloorStocks(product);
@@ -357,6 +369,7 @@ export async function addProductVariant(ctx: ServiceContext, id: string, body: a
           costPrice: parseMoneyField(v.costPrice, 'costPrice', 'INVALID_COST_PRICE', 'Giá gốc biến thể'),
           stockFloor1: st.f1,
           stockFloor2: st.f2,
+          stockOnline: st.fOnline,
           stock: st.stock,
         };
       });
@@ -385,6 +398,7 @@ export async function addProductVariant(ctx: ServiceContext, id: string, body: a
           costPrice: parseMoneyField(v.costPrice, 'costPrice', 'INVALID_COST_PRICE', 'Giá gốc biến thể'),
           stockFloor1: st.f1,
           stockFloor2: st.f2,
+          stockOnline: st.fOnline,
           stock: st.stock,
         };
       });
@@ -413,13 +427,24 @@ export async function addProductVariant(ctx: ServiceContext, id: string, body: a
     // Sản phẩm đang có tồn chung (chưa chia biến thể) -> giữ tồn cũ vào biến thể DEFAULT
     const base =
       current.variants.length === 0 && current.stock > 0
-        ? [{ variantKey: 'DEFAULT', color: '', size: '', stockFloor1: current.stockFloor1, stockFloor2: current.stockFloor2, stock: current.stock }]
+        ? [
+            {
+              variantKey: 'DEFAULT',
+              color: '',
+              size: '',
+              stockFloor1: current.stockFloor1,
+              stockFloor2: current.stockFloor2,
+              stockOnline: current.stockOnline,
+              stock: current.stock,
+            },
+          ]
         : current.variants;
     const sum = summarizeVariants([...base, ...additions], product.code, { newScheme });
     const updated = await productRepo.updateById(String(product._id), {
       variants: sum.variants,
       stockFloor1: sum.stockFloor1,
       stockFloor2: sum.stockFloor2,
+      stockOnline: sum.stockOnline,
       stock: sum.stock,
     } as any);
 
@@ -429,9 +454,10 @@ export async function addProductVariant(ctx: ServiceContext, id: string, body: a
       const actorName = ctx.user?.fullName || 'Quản lý kho (CMS)';
       const actorRole = inferActorRole(ctx.user?.role, actorId, actorName);
       for (const a of additions) {
-        const floorEntries: { floor: 'FLOOR_1' | 'FLOOR_2'; qty: number }[] = [];
+        const floorEntries: { floor: 'FLOOR_1' | 'FLOOR_2' | 'ONLINE'; qty: number }[] = [];
         if (a.stockFloor1 > 0) floorEntries.push({ floor: 'FLOOR_1', qty: a.stockFloor1 });
         if (a.stockFloor2 > 0) floorEntries.push({ floor: 'FLOOR_2', qty: a.stockFloor2 });
+        if (a.stockOnline > 0) floorEntries.push({ floor: 'ONLINE', qty: a.stockOnline });
         for (const fe of floorEntries) {
           const nextBal = runningBalance + fe.qty;
           await stockMovementRepo.create({
@@ -488,6 +514,7 @@ export async function updateProductVariant(ctx: ServiceContext, id: string, body
       variants: sum.variants,
       stockFloor1: sum.stockFloor1,
       stockFloor2: sum.stockFloor2,
+      stockOnline: sum.stockOnline,
       stock: sum.stock,
     } as any);
     const updatedFloors = getFloorStocks(updated);
@@ -496,6 +523,7 @@ export async function updateProductVariant(ctx: ServiceContext, id: string, body
         variants: updatedFloors.variants,
         stockFloor1: updatedFloors.stockFloor1,
         stockFloor2: updatedFloors.stockFloor2,
+        stockOnline: updatedFloors.stockOnline,
         stock: updatedFloors.stock,
       }, { updatedVariants: rawPatches.length });
 }

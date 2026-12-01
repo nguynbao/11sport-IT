@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
 export type PromotionStatus = 'ACTIVE' | 'PAUSED';
+export type PromotionChannel = 'POS' | 'WEB';
 export type PromotionConditionType = 'BUY_PRODUCTS' | 'BUY_CATEGORY' | 'ALL_PRODUCTS';
 export type PromotionDiscountType = 'NONE' | 'PERCENT' | 'AMOUNT';
 
@@ -52,6 +53,11 @@ export interface IPromotion extends Document {
   itemDiscountValue: number;
   billDiscountType: PromotionDiscountType;
   billDiscountValue: number;
+  /** Kênh áp dụng: POS (tại quầy), WEB (shop online) hoặc cả hai. Mặc định ["POS"] */
+  channels?: PromotionChannel[];
+  /** true = chỉ áp dụng khi khách nhập đúng mã code; false = tự động áp dụng khi đủ điều kiện */
+  requireCode?: boolean;
+  bannerImage?: string;
   createdBy: string;
   createdByName: string;
   createdAt: Date;
@@ -124,6 +130,9 @@ const PromotionSchema = new Schema<IPromotion>(
       default: 'NONE',
     },
     billDiscountValue: { type: Number, default: 0, min: 0 },
+    channels: { type: [String], enum: ['POS', 'WEB'], default: ['POS'] },
+    requireCode: { type: Boolean, default: false },
+    bannerImage: { type: String, default: '', trim: true },
     createdBy: { type: String, default: '' },
     createdByName: { type: String, default: '' },
   },

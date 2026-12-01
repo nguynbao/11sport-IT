@@ -15,8 +15,9 @@ import { resolveVariantPricing } from "../../shared/productCode";
 import { filterAndRankBySearch } from "../../shared/search";
 import { getFloorStocks } from "../inventory";
 import {
-  assertAdminRole,
+  assertPromotionChannelPermission,
   computePromotionEffectiveState,
+  normalizePromotionChannels,
   parsePromotionDate,
 } from "./promotion.rules";
 
@@ -77,8 +78,12 @@ async function enrichPromotions(promos: any[]) {
       };
     });
 
+    const existingChannels = normalizePromotionChannels(p.channels, ['POS']);
     return {
       ...p,
+      channels: existingChannels,
+      requireCode: Boolean(p.requireCode),
+      bannerImage: String(p.bannerImage || ''),
       conditionProductIds,
       conditionProducts,
       conditionCategoryIds,
@@ -320,6 +325,19 @@ async function buildAndValidatePromotionPayload(body: any, existingPromo?: any) 
     );
   }
 
+  const channels = normalizePromotionChannels(
+    body.channels,
+    existingPromo ? normalizePromotionChannels(existingPromo.channels, ['POS']) : ['POS']
+  );
+  const requireCode =
+    body.requireCode !== undefined
+      ? Boolean(body.requireCode)
+      : Boolean(existingPromo?.requireCode);
+  const bannerImage =
+    body.bannerImage !== undefined
+      ? String(body.bannerImage || '').trim()
+      : String(existingPromo?.bannerImage || '');
+
   return {
     name,
     description,
@@ -340,6 +358,9 @@ async function buildAndValidatePromotionPayload(body: any, existingPromo?: any) 
     itemDiscountValue: hasItemDiscount ? itemDiscountValue : 0,
     billDiscountType: (hasBillDiscount ? billDiscountType : 'NONE') as PromotionDiscountType,
     billDiscountValue: hasBillDiscount ? billDiscountValue : 0,
+    channels,
+    requireCode,
+    bannerImage,
   };
 }
 
@@ -352,9 +373,10 @@ async function buildAndValidatePromotionPayload(body: any, existingPromo?: any) 
 // POST /api/v1/promotions/evaluate
 
 export async function listPromotions(query: any): Promise<ServiceResult> {
-  const { activeOnly, status, search } = query || {};
+  const { activeOnly, status, search, channel } = query || {};
     const allPromos = await promotionRepo.find({}, { createdAt: -1 });
     const enriched = await enrichPromotions(allPromos);
+    const filterChannel = channel ? String(channel).trim().toUpperCase() : '';
 
     const filtered = enriched.filter((p) => {
       if (String(activeOnly).toLowerCase() === 'true' && !p.isCurrentlyActive) {
@@ -362,6 +384,10 @@ export async function listPromotions(query: any): Promise<ServiceResult> {
       }
       if (status && p.status !== String(status).toUpperCase()) {
         return false;
+      }
+      if (filterChannel === 'POS' || filterChannel === 'WEB') {
+        const chs = Array.isArray(p.channels) && p.channels.length > 0 ? p.channels : ['POS'];
+        if (!chs.includes(filterChannel)) return false;
       }
       return true;
     });
@@ -383,7 +409,8 @@ export async function listPromotions(query: any): Promise<ServiceResult> {
 }
 
 export async function createPromotion(ctx: ServiceContext, body: any): Promise<ServiceResult> {
-  assertAdminRole(ctx);
+    const requestedChannels = normalizePromotionChannels(body?.channels, ['POS']);
+    assertPromotionChannelPermission(ctx.user?.role, requestedChannels);
     const payload = await buildAndValidatePromotionPayload(body || {});
 
     const allPromos = await promotionRepo.find({});
@@ -406,11 +433,14 @@ export async function createPromotion(ctx: ServiceContext, body: any): Promise<S
 }
 
 export async function updatePromotion(ctx: ServiceContext, id: string, body: any): Promise<ServiceResult> {
-  assertAdminRole(ctx);
-        const existing = await promotionRepo.findById(id);
+    const existing = await promotionRepo.findById(id);
     if (!existing) {
       throw new ApiError(404, 'PROMOTION_NOT_FOUND', 'Không tìm thấy chương trình khuyến mãi');
     }
+    const currentChannels = normalizePromotionChannels((existing as any).channels, ['POS']);
+    const nextChannels = normalizePromotionChannels(body?.channels, currentChannels);
+    assertPromotionChannelPermission(ctx.user?.role, currentChannels);
+    assertPromotionChannelPermission(ctx.user?.role, nextChannels);
 
     const payload = await buildAndValidatePromotionPayload(body || {}, existing);
     const updated = await promotionRepo.updateById(id, payload);
@@ -420,11 +450,12 @@ export async function updatePromotion(ctx: ServiceContext, id: string, body: any
 }
 
 export async function deletePromotion(ctx: ServiceContext, id: string): Promise<ServiceResult> {
-  assertAdminRole(ctx);
-        const existing = await promotionRepo.findById(id);
+    const existing = await promotionRepo.findById(id);
     if (!existing) {
       throw new ApiError(404, 'PROMOTION_NOT_FOUND', 'Không tìm thấy chương trình khuyến mãi');
     }
+    const currentChannels = normalizePromotionChannels((existing as any).channels, ['POS']);
+    assertPromotionChannelPermission(ctx.user?.role, currentChannels);
 
     await promotionRepo.deleteById(id);
     return ok({
@@ -437,6 +468,8 @@ export async function deletePromotion(ctx: ServiceContext, id: string): Promise<
 
 export async function evaluatePromotions(body: any): Promise<ServiceResult> {
   const rawItems = Array.isArray(body?.items) ? body.items : [];
+  const requestedChannel = String(body?.channel || 'POS').trim().toUpperCase() === 'WEB' ? 'WEB' : 'POS';
+  const promotionCode = String(body?.promotionCode || '').trim().toUpperCase();
     const allProducts = await productRepo.find({});
     const prodById = new Map(allProducts.map((p) => [String(p._id), p]));
 
@@ -458,7 +491,15 @@ export async function evaluatePromotions(body: any): Promise<ServiceResult> {
 
     const allPromos = await promotionRepo.find({}, { createdAt: -1 });
     const enrichedPromos = await enrichPromotions(allPromos);
-    const activePromos = enrichedPromos.filter((p) => p.isCurrentlyActive);
+    const channelActivePromos = enrichedPromos.filter((p) => {
+      if (!p.isCurrentlyActive) return false;
+      const chs = Array.isArray(p.channels) && p.channels.length > 0 ? p.channels : ['POS'];
+      return chs.includes(requestedChannel);
+    });
+    const activePromos = channelActivePromos.filter((p) => {
+      if (!p.requireCode) return true;
+      return Boolean(promotionCode && String(p.code || '').toUpperCase() === promotionCode);
+    });
 
     const rawCartAmount = cartItems.reduce(
       (s, ci) => s + (Number(ci.product.sellingPrice) || 0) * ci.quantity,
@@ -537,7 +578,11 @@ export async function evaluatePromotions(body: any): Promise<ServiceResult> {
       for (const g of promo.giftItems || []) {
         const gid = String(g.productId);
         const prod = prodById.get(gid);
-        const stockFloor1 = prod ? getFloorStocks(prod).stockFloor1 : Number(g.stockFloor1) || 0;
+        const stockAtChannel = prod
+          ? requestedChannel === 'WEB'
+            ? getFloorStocks(prod).stockOnline
+            : getFloorStocks(prod).stockFloor1
+          : Number(g.stockFloor1) || 0;
         const addQty = Math.max(1, Number(g.quantity) || 1) * multiplier;
         const existing = giftMap.get(gid);
         if (existing) {
@@ -553,7 +598,7 @@ export async function evaluatePromotions(body: any): Promise<ServiceResult> {
             productName: prod?.name || g.productName || '',
             unit: prod?.unit || g.unit || 'Cái',
             sellingPrice: prod?.sellingPrice ?? g.sellingPrice ?? 0,
-            stockFloor1,
+            stockFloor1: stockAtChannel,
             requestedQuantity: addQty,
             promoIds: [promo._id],
             promoNames: [promo.name],
@@ -618,11 +663,26 @@ export async function evaluatePromotions(body: any): Promise<ServiceResult> {
       };
     });
 
+    let promotionCodeStatus: 'NONE' | 'APPLIED' | 'INVALID' | 'NOT_ELIGIBLE' = 'NONE';
+    if (promotionCode) {
+      if (appliedPromotions.some((ap) => String(ap.code || '').toUpperCase() === promotionCode)) {
+        promotionCodeStatus = 'APPLIED';
+      } else if (
+        channelActivePromos.some((p) => String(p.code || '').toUpperCase() === promotionCode)
+      ) {
+        promotionCodeStatus = 'NOT_ELIGIBLE';
+      } else {
+        promotionCodeStatus = 'INVALID';
+      }
+    }
+
     return ok({
         appliedPromotions,
         autoGiftItems,
         itemDiscounts: Array.from(itemDiscountsMap.values()),
         billDiscount: bestBillDiscount,
+        promotionCode,
+        promotionCodeStatus,
       }, {});
 }
 
