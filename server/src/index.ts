@@ -6,7 +6,6 @@ dotenv.config({ override: true });
 import { createApp } from './app';
 import { env } from './config/env';
 import { connectDatabase } from './config/database';
-import { seedDatabaseIfNeeded } from './config/seed';
 import { startKeepAlive } from './infra/keepAlive';
 import { assertSecurityEnvironment } from './shared/auth';
 
@@ -15,7 +14,6 @@ const PORT = env.port;
 async function bootstrap() {
   assertSecurityEnvironment();
   await connectDatabase();
-  await seedDatabaseIfNeeded();
 
   const app = createApp();
   app.listen(PORT, () => {

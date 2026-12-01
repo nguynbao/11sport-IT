@@ -1,5 +1,4 @@
 import { categoryRepo, importReceiptRepo, productRepo, staffRepo, stockMovementRepo } from "../../repositories";
-import { ensureStandardProductCodesMigrated } from "../../config/seed";
 import { loadImportSchemeContext } from "../catalog";
 import { ApiError } from "../../shared/errors";
 import { ServiceContext } from "../../shared/http";
@@ -69,7 +68,6 @@ export async function buildProductPriceMap(): Promise<
 
 
 export async function listImports(query: any): Promise<ServiceResult> {
-  await ensureStandardProductCodesMigrated();
     const { status, search } = query || {};
     const [allReceipts, staffRoleMap, productPriceMap] = await Promise.all([
       importReceiptRepo.find({}, { createdAt: -1 }),

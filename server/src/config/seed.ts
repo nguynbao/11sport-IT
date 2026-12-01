@@ -272,8 +272,6 @@ export async function ensureStandardProductCodesMigrated(): Promise<void> {
 }
 
 export async function seedDatabaseIfNeeded(): Promise<void> {
-  await ensureStandardProductCodesMigrated();
-
   const isTestMemory =
     process.env.FORCE_MEMORY_DB === 'true' || process.env.NODE_ENV === 'test';
   const isMemoryDb = isTestMemory || getDbMode() === 'memory';
