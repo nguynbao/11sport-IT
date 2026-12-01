@@ -1,5 +1,4 @@
 import { categoryRepo, productRepo, stockMovementRepo } from "../../repositories";
-import { ensureStandardProductCodesMigrated } from "../../config/seed";
 import { ApiError } from "../../shared/errors";
 import { ServiceContext } from "../../shared/http";
 import { created as createdResult, ok, ServiceResult } from "../../shared/result";
@@ -444,7 +443,6 @@ export async function lookupProducts(ctx: ServiceContext, query: any): Promise<S
 }
 
 export async function listProducts(ctx: ServiceContext, query: any): Promise<ServiceResult> {
-  await ensureStandardProductCodesMigrated();
     const { categoryId, search, onlySellable } = query || {};
     const allProducts = await productRepo.find({}, { createdAt: -1 });
     const categories = await categoryRepo.find({});

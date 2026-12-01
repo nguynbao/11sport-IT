@@ -5,7 +5,6 @@ import {
   stockMovementRepo,
 } from "../../repositories";
 import type { IImportReceiptItem } from "../../models/ImportReceipt";
-import { ensureStandardProductCodesMigrated } from "../../config/seed";
 import { ApiError } from "../../shared/errors";
 import { ServiceContext } from "../../shared/http";
 import { ok, ServiceResult } from "../../shared/result";
