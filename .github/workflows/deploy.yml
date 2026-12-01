@@ -31,6 +31,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Validate production API URL for frontend
+        if: matrix.service == 'web' || matrix.service == 'cms'
+        run: |
+          API_URL="${{ vars.NEXT_PUBLIC_API_URL }}"
+          if [ -z "$API_URL" ]; then
+            echo "::error::GitHub Variable NEXT_PUBLIC_API_URL chua duoc khai bao. Khong the build frontend voi localhost."
+            exit 1
+          fi
+          case "$API_URL" in
+            *localhost*|*127.0.0.1*)
+              echo "::error::NEXT_PUBLIC_API_URL khong duoc tro ve localhost/127.0.0.1 khi build production ($API_URL)."
+              exit 1
+              ;;
+          esac
+
       - name: Set lowercase owner
         id: owner
         run: echo "value=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
@@ -54,7 +69,7 @@ jobs:
             ${{ env.REGISTRY }}/${{ steps.owner.outputs.value }}/11sport-${{ matrix.service }}:latest
             ${{ env.REGISTRY }}/${{ steps.owner.outputs.value }}/11sport-${{ matrix.service }}:${{ github.sha }}
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1' }}
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
@@ -73,7 +88,7 @@ jobs:
           script: |
             set -e
             cd "${{ secrets.VPS_APP_DIR }}"
-            echo "${{ secrets.GHCR_READ_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            echo "${{ secrets.GHCR_READ_TOKEN }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME || github.repository_owner }}" --password-stdin
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
             docker image prune -f
