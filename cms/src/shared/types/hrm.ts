@@ -218,6 +218,8 @@ export interface TimesheetRow {
   staffName: string;
   department: Department;
   role: UserRole;
+  staffStatus?: "ACTIVE" | "LOCKED";
+  lockedAt?: string | null;
   contractType?: ContractType;
   standardHours: number;
   cells: Record<string, TimesheetCell>;

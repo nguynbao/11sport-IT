@@ -711,6 +711,13 @@ export async function updateStaff(ctx: ServiceContext, id: string, body: any): P
         throw new ApiError(400, 'INVALID_STATUS', 'Trạng thái không hợp lệ');
       }
       updateData.status = status;
+      if (status === 'LOCKED') {
+        if (staff.status !== 'LOCKED' || !(staff as any).lockedAt) {
+          updateData.lockedAt = new Date();
+        }
+      } else {
+        updateData.lockedAt = null;
+      }
     }
     if (password) {
       if (

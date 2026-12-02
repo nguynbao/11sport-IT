@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "cms/next.config.mjs": {
-    "mtime": 1795064452.57678,
-    "seen": 1795330125.924526,
-    "ast_hash": "35dd9b270cd2c67e3d614ea8458516e4",
+    "mtime": 1796200573.5202773,
+    "seen": 1796201117.9048479,
+    "ast_hash": "3ab9d80ed3094f8f3febcdaefe6cb072",
     "semantic_hash": ""
   },
   "cms/package.json": {
@@ -102,15 +102,15 @@
     "semantic_hash": ""
   },
   "server/src/config/seed.ts": {
-    "mtime": 1795628285.933854,
-    "seen": 1795629029.0760598,
-    "ast_hash": "24215193504b9c8e983637948dbb6bf2",
+    "mtime": 1796200573.5215716,
+    "seen": 1796201117.9053252,
+    "ast_hash": "981972571faf594401bdea16ecf70a0b",
     "semantic_hash": ""
   },
   "server/src/index.ts": {
-    "mtime": 1795628285.9435177,
-    "seen": 1795629029.0760949,
-    "ast_hash": "51643c65e23c4469fcdb93b28f700e7e",
+    "mtime": 1796200573.522353,
+    "seen": 1796201117.905379,
+    "ast_hash": "236106e2b2fc096e7ff415c09975e223",
     "semantic_hash": ""
   },
   "server/src/middleware/auth.ts": {
@@ -258,9 +258,9 @@
     "semantic_hash": ""
   },
   "server/src/models/Staff.ts": {
-    "mtime": 1795064452.6455488,
-    "seen": 1795330125.924653,
-    "ast_hash": "5f8091133175d83b961eb68228b6c61f",
+    "mtime": 1796200997.4356482,
+    "seen": 1796201117.905429,
+    "ast_hash": "45e15e82a14b0cda62212da0df89061f",
     "semantic_hash": ""
   },
   "server/src/models/StockMovement.ts": {
@@ -540,9 +540,9 @@
     "semantic_hash": ""
   },
   "web/next.config.mjs": {
-    "mtime": 1795064452.6717823,
-    "seen": 1795330125.9247518,
-    "ast_hash": "35dd9b270cd2c67e3d614ea8458516e4",
+    "mtime": 1796200573.5265293,
+    "seen": 1796201117.905686,
+    "ast_hash": "3ab9d80ed3094f8f3febcdaefe6cb072",
     "semantic_hash": ""
   },
   "web/package.json": {
@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "docs/api-contract.md": {
-    "mtime": 1795680909.7621515,
-    "seen": 1795681093.4501572,
-    "ast_hash": "26c3c4cd63d949a5d161941cbde317c2",
+    "mtime": 1796200989.922925,
+    "seen": 1796201117.906264,
+    "ast_hash": "286ac7f09f4c7095b8514bc356acd6be",
     "semantic_hash": ""
   },
   "docs/design/design-system.md": {
@@ -1176,15 +1176,15 @@
     "semantic_hash": ""
   },
   "server/src/services/imports/importReceipt.service.ts": {
-    "mtime": 1795636320.5331826,
-    "seen": 1795659744.786953,
-    "ast_hash": "f8090b6832baed04f296b124e5faf778",
+    "mtime": 1796200573.5230725,
+    "seen": 1796201117.905517,
+    "ast_hash": "a156bb958308828625b284a4c7cd8469",
     "semantic_hash": ""
   },
   "server/src/services/imports/importScan.service.ts": {
-    "mtime": 1795628285.97679,
-    "seen": 1795629029.076236,
-    "ast_hash": "fc9fa6cac0d8b7934294cd14ab24bd74",
+    "mtime": 1796200573.5241773,
+    "seen": 1796201117.905518,
+    "ast_hash": "c45f70b1831f2dcb13b892c9fde9b0c3",
     "semantic_hash": ""
   },
   "server/src/services/imports/index.ts": {
@@ -1296,9 +1296,9 @@
     "semantic_hash": ""
   },
   "server/src/services/products/product.service.ts": {
-    "mtime": 1795636320.5372987,
-    "seen": 1795659744.7870238,
-    "ast_hash": "60cbfa25340d6e2547e0d7c21c377cdc",
+    "mtime": 1796200573.5251954,
+    "seen": 1796201117.905559,
+    "ast_hash": "d6766a6d40f754547a1500383bbdadae",
     "semantic_hash": ""
   },
   "server/src/services/products/productVariant.service.ts": {
@@ -1410,9 +1410,9 @@
     "semantic_hash": ""
   },
   "server/src/services/staff/staff.service.ts": {
-    "mtime": 1795636320.5447185,
-    "seen": 1795659744.787094,
-    "ast_hash": "9ae4e24ce7a3930bf2d49b51ea33002c",
+    "mtime": 1796200998.6948686,
+    "seen": 1796201117.905605,
+    "ast_hash": "d5c270228712b683ce7e7cb5471c7e60",
     "semantic_hash": ""
   },
   "server/src/services/staff/staffImport.parser.ts": {
@@ -1434,9 +1434,9 @@
     "semantic_hash": ""
   },
   "server/src/services/timesheet/timesheet.queries.ts": {
-    "mtime": 1795628286.0089118,
-    "seen": 1795629029.0763268,
-    "ast_hash": "04b9e6b57f36dbcf814e2deaf877b3f9",
+    "mtime": 1796202420.4894955,
+    "seen": 1796202447.7207758,
+    "ast_hash": "d9980e2b54fc275e6aff43adbd1f9b46",
     "semantic_hash": ""
   },
   "server/src/services/timesheet/timesheet.rules.ts": {
@@ -1548,9 +1548,9 @@
     "semantic_hash": ""
   },
   "server/src/services/timesheet/README.md": {
-    "mtime": 1795628286.0076349,
-    "seen": 1795629029.0765388,
-    "ast_hash": "7faa43b872359185831d003b39f70513",
+    "mtime": 1796201531.838737,
+    "seen": 1796201580.803936,
+    "ast_hash": "fa1c1cc65ea72acc8b52468c7b9aba05",
     "semantic_hash": ""
   },
   "server/src/services/integrations/index.ts": {
@@ -1626,9 +1626,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/api.ts": {
-    "mtime": 1795636320.444835,
-    "seen": 1795659744.785843,
-    "ast_hash": "05dc9342cd7098a58dd868bd300a01f9",
+    "mtime": 1796201049.1439228,
+    "seen": 1796201117.904883,
+    "ast_hash": "01adc8d3d42cfea9160d0d5d566fe3db",
     "semantic_hash": ""
   },
   "cms/src/features/catalog/api.ts": {
@@ -1740,9 +1740,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/AttendanceTimesheetModule.tsx": {
-    "mtime": 1795674672.540901,
-    "seen": 1795674775.1013818,
-    "ast_hash": "5a0919188e95803f5cf3629ed7762945",
+    "mtime": 1796201061.3232167,
+    "seen": 1796201117.904887,
+    "ast_hash": "4b9858e6becd466ebb5406d8a59d4671",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/HeaderAttendanceBar.tsx": {
@@ -2184,15 +2184,15 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/TimesheetMatrixView.tsx": {
-    "mtime": 1795674671.3765433,
-    "seen": 1795674775.101401,
-    "ast_hash": "70405ef4dfcd79f120350893f82f3afc",
+    "mtime": 1796201062.0650153,
+    "seen": 1796201117.904907,
+    "ast_hash": "9c4313c2d8e351159fb70a802f4b3c9d",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/TimesheetSummaryView.tsx": {
-    "mtime": 1795662836.5751493,
-    "seen": 1795663309.328039,
-    "ast_hash": "f47221bf09b38bef1380efb517f9f986",
+    "mtime": 1796201073.2378376,
+    "seen": 1796201117.904908,
+    "ast_hash": "e654df9c470557006fd30caebe829784",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/timesheet.constants.ts": {
@@ -2262,9 +2262,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/README.md": {
-    "mtime": 1795636320.4446142,
-    "seen": 1795659744.787425,
-    "ast_hash": "e55ca64d6c5df0c40f798c1321726f2c",
+    "mtime": 1796201531.844637,
+    "seen": 1796201580.803859,
+    "ast_hash": "3b5789942fcaa2f25fd13149df4f284a",
     "semantic_hash": ""
   },
   "cms/src/features/catalog/README.md": {
@@ -2376,9 +2376,9 @@
     "semantic_hash": ""
   },
   "cms/src/shared/types/hrm.ts": {
-    "mtime": 1795636320.4923334,
-    "seen": 1795659744.786446,
-    "ast_hash": "047b4eb034ddada7d5b63867fbea4a9b",
+    "mtime": 1796201048.2944388,
+    "seen": 1796201117.905231,
+    "ast_hash": "bbf9d4ffde459f48c8279d934b13b016",
     "semantic_hash": ""
   },
   "cms/src/shared/types/orders.ts": {
@@ -2652,9 +2652,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/hooks/useAttendanceTimesheet.ts": {
-    "mtime": 1795636320.4489896,
-    "seen": 1795659744.785965,
-    "ast_hash": "f3c94ee95a0d223c9746760bfd68a64e",
+    "mtime": 1796201052.6830466,
+    "seen": 1796201117.904911,
+    "ast_hash": "1a8d68637a205d0568083827c5125bde",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/hooks/useHrmAttendance.ts": {
@@ -4671,6 +4671,18 @@
     "mtime": 1795681136.3935614,
     "seen": 1795681399.239729,
     "ast_hash": "09e832ce6dc9680d2d919764c1bcf238",
+    "semantic_hash": ""
+  },
+  ".github/workflows/deploy.yml": {
+    "mtime": 1796200573.519435,
+    "seen": 1796201117.904831,
+    "ast_hash": "9d5f9bb255cf4b9810fa6b3929bef843",
+    "semantic_hash": ""
+  },
+  "docker-compose.prod.yml": {
+    "mtime": 1796200573.5204794,
+    "seen": 1796201117.905299,
+    "ast_hash": "4a7bc23cf394541bd76212e7eab61167",
     "semantic_hash": ""
   },
   "cms/package-lock.json": {

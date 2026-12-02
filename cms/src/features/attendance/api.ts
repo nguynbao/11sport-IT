@@ -99,9 +99,11 @@ export async function fetchTimesheetApi(params: {
   month: number;
   year: number;
   department?: Department | "ALL";
+  includeLocked?: boolean;
 }): Promise<TimesheetData> {
   const q = new URLSearchParams({ month: String(params.month), year: String(params.year) });
   if (params.department && params.department !== "ALL") q.set("department", params.department);
+  if (params.includeLocked) q.set("includeLocked", "true");
   const res = await apiRequest<TimesheetData>(`${API_ENDPOINTS.ATTENDANCE.TIMESHEET}?${q.toString()}`);
   return res.data;
 }

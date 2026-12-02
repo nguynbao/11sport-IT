@@ -66,7 +66,16 @@ export function MatrixView({
             return (
               <tr key={row.staffId} className="group">
                 <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-b border-r border-slate-200 px-2 sm:px-3 py-1.5">
-                  <div className="font-bold text-slate-900 truncate max-w-[96px] sm:max-w-[170px]">{row.staffName}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`font-bold truncate max-w-[96px] sm:max-w-[140px] ${row.staffStatus === "LOCKED" ? "text-slate-400" : "text-slate-900"}`}>
+                      {row.staffName}
+                    </span>
+                    {row.staffStatus === "LOCKED" && (
+                      <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[9px] font-bold shrink-0">
+                        Đã khóa
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                     <span className="font-mono">{row.staffCode}</span>
                     <span
