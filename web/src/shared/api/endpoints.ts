@@ -62,4 +62,10 @@ export const API_ENDPOINTS = {
     handoverConfirm: (id: string) => `/shifts/handover/${id}/confirm`,
     HANDOVER_DAILY_CHECK: "/shifts/handover/daily-check",
   },
+
+  CONSIGNMENT: {
+    RACKETS: "/consignment-rackets",
+    racketById: (id: string) => `/consignment-rackets/${id}`,
+    racketStatus: (id: string) => `/consignment-rackets/${id}/status`,
+  },
 } as const;

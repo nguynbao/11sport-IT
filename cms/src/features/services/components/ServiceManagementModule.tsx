@@ -9,6 +9,7 @@ ListChecks,
 Wrench,
 X
 } from "lucide-react";
+import { ConsignmentTab } from "@/features/consignment";
 import { useServiceManagement } from "../hooks/useServiceManagement";
 import { ServiceEditModal } from "./ServiceEditModal";
 import { ServiceOrdersTab } from "./ServiceOrdersTab";
@@ -119,6 +120,7 @@ export default function ServiceManagementModule({ currentUser }: { currentUser?:
             )}
           </button>
 
+
           {canManageServices && (
             <button
               type="button"
@@ -163,6 +165,11 @@ export default function ServiceManagementModule({ currentUser }: { currentUser?:
       {/* ================================================== */}
       <ServiceOrdersTab vm={vm} />
       <ServiceTypesTab vm={vm} />
+      {subTab === "TYPES" && canManageServices && (
+        <div className="pt-2">
+          <ConsignmentTab currentUser={currentUser} />
+        </div>
+      )}
       <ServicePaymentModal vm={vm} />
       <ServiceEditModal vm={vm} />
     </div>

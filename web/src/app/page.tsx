@@ -3,7 +3,7 @@
 import React from "react";
 import { Lock } from "lucide-react";
 import { PosTab, PosShiftBillsSection, WiseCalculatorStash } from "@/features/pos";
-import { PosServiceSection } from "@/features/services";
+import { ServicesWorkspace } from "@/features/services";
 import { InventoryTab } from "@/features/inventory";
 import { CustomerTab } from "@/features/customers";
 import { ReturnExchangeTab } from "@/features/returns";
@@ -101,7 +101,7 @@ export default function WebPosHomePage() {
             {shell.activeTab === "POS" && (
               <PosTab onOpenInvoice={(ord) => shell.setInvoiceOrder(ord)} />
             )}
-            {shell.activeTab === "SERVICES" && <PosServiceSection />}
+            {shell.activeTab === "SERVICES" && <ServicesWorkspace />}
             {shell.activeTab === "INVENTORY" && <InventoryTab />}
             {shell.activeTab === "CUSTOMER" && (
               <CustomerTab onOpenInvoice={(ord) => shell.setInvoiceOrder(ord)} />
