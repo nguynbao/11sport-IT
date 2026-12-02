@@ -31,6 +31,7 @@ export async function buildTimesheet(params: {
   year: number;
   departmentFilter?: string | null;
   staffIdFilter?: string | null;
+  includeLocked?: boolean;
 }) {
     const { month, year } = params;
     const departmentFilter = params.departmentFilter || null;
@@ -63,14 +64,6 @@ export async function buildTimesheet(params: {
         holiday: h ? { name: h.name, isOfficialDayOff: h.isOfficialDayOff !== false } : null,
       };
     });
-
-    const staffList = allStaff
-      .filter((s: any) => s.role !== 'ADMIN' && s.role !== 'CEO')
-      .filter((s: any) => !params.staffIdFilter || String(s._id) === String(params.staffIdFilter))
-      .filter((s: any) => {
-        const dept = s.department || (s.role === 'SALES' ? 'SALES' : 'OFFICE');
-        return !departmentFilter || dept === departmentFilter;
-      });
 
     // Index dữ liệu theo nhân viên
     const attByStaff = new Map<string, Map<string, any>>();
@@ -121,6 +114,31 @@ export async function buildTimesheet(params: {
       assignByStaff.get(key)!.set(sa.date, sa);
     }
 
+    const hasMonthActivity = (sid: string): boolean => {
+      if ((attByStaff.get(sid)?.size || 0) > 0) return true;
+      if ((allLeavesByStaff.get(sid)?.size || 0) > 0) return true;
+      const assignsMap = assignByStaff.get(sid);
+      if (assignsMap) {
+        for (const sa of assignsMap.values()) {
+          if (sa.shiftCode && sa.shiftCode !== 'OFF') return true;
+        }
+      }
+      return false;
+    };
+
+    const staffList = allStaff
+      .filter((s: any) => s.role !== 'ADMIN' && s.role !== 'CEO')
+      .filter((s: any) => !params.staffIdFilter || String(s._id) === String(params.staffIdFilter))
+      .filter((s: any) => {
+        const dept = s.department || (s.role === 'SALES' ? 'SALES' : 'OFFICE');
+        return !departmentFilter || dept === departmentFilter;
+      })
+      .filter((s: any) => {
+        if (params.staffIdFilter || params.includeLocked) return true;
+        if (s.status !== 'LOCKED') return true;
+        return hasMonthActivity(String(s._id));
+      });
+
     let workingNow = 0;
     let checkedInToday = 0;
     let lateToday = 0;
@@ -143,6 +161,13 @@ export async function buildTimesheet(params: {
           ? rawStartDate.slice(0, 10)
           : toDateStr(new Date(rawStartDate))
         : '1970-01-01';
+      const isLocked = staff.status === 'LOCKED';
+      const rawLockedDate = isLocked ? staff.lockedAt || staff.updatedAt : null;
+      const lockedDateStr = isLocked
+        ? rawLockedDate
+          ? toDateStr(new Date(rawLockedDate))
+          : '1970-01-01'
+        : null;
 
       const summary = {
         standardDays: 0,
@@ -242,10 +267,11 @@ export async function buildTimesheet(params: {
           countsInStandard = false;
         }
         const isBeforeJoin = date < joinedStr;
+        const isAfterLock = Boolean(lockedDateStr && date > lockedDateStr);
         // Công chuẩn tháng = ngày làm theo lịch 6 ngày/tuần + ngày lễ chính thức hưởng lương (VP)
         if (countsInStandard || isPaidHoliday) summary.standardDays += 1;
         // Công lễ hưởng lương (Khối Văn phòng): cộng ngay +1 công cho mọi ngày lễ chính thức rơi vào T2-T7 trong tháng
-        if (isPaidHoliday && !isBeforeJoin) summary.holidayPaidDays += 1;
+        if (isPaidHoliday && !isBeforeJoin && !isAfterLock) summary.holidayPaidDays += 1;
 
         if (att) {
           const isOpen = !att.checkOutTime;
@@ -361,7 +387,7 @@ export async function buildTimesheet(params: {
 
         // Không có bản ghi chấm công
         let code: string;
-        if (isBeforeJoin) code = 'DAY_OFF';
+        if (isBeforeJoin || isAfterLock) code = 'DAY_OFF';
         else if (isOfficeHolidayOff) code = 'HOLIDAY';
         else if (
           approvedTypes.has('PAID_LEAVE') &&
@@ -389,6 +415,8 @@ export async function buildTimesheet(params: {
         }
         if (
           date === todayStr &&
+          !isLocked &&
+          !isAfterLock &&
           isScheduledWorkday &&
           !(leave && leave.type === 'OFF') &&
           !approvedTypes.has('PAID_LEAVE')
@@ -398,7 +426,7 @@ export async function buildTimesheet(params: {
 
         cells[date] = {
           code,
-          isPaidHoliday: isPaidHoliday && !isBeforeJoin,
+          isPaidHoliday: isPaidHoliday && !isBeforeJoin && !isAfterLock,
           shiftCode: assign && assign.shiftCode !== 'OFF' ? assign.shiftCode : null,
           leaveRequests,
           note: leave ? leave.reason || '' : '',
@@ -428,6 +456,8 @@ export async function buildTimesheet(params: {
         staffName: staff.fullName,
         department,
         role: staff.role,
+        staffStatus: staff.status || 'ACTIVE',
+        lockedAt: staff.lockedAt ? new Date(staff.lockedAt).toISOString() : null,
         contractType,
         standardHours,
         cells,
@@ -488,7 +518,8 @@ export async function getTimesheetReport(user: any, query: any) {
     query?.department === 'OFFICE' || query?.department === 'SALES'
       ? String(query.department)
       : null;
-  return buildTimesheet({ month, year, departmentFilter });
+  const includeLocked = query?.includeLocked === 'true' || query?.includeLocked === true;
+  return buildTimesheet({ month, year, departmentFilter, includeLocked });
 }
 
 export async function getMyAttendanceCalendar(user: any, query: any) {

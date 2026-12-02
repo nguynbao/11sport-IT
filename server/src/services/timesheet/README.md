@@ -11,3 +11,8 @@ Tổng hợp bảng công tháng cho toàn công ty, lịch công cá nhân và 
 - `timesheet.rules.ts`: hàm thuần tính giờ làm, đi trễ, về sớm, ca chuẩn và hệ số tăng ca.
 - `timesheet.queries.ts`: `buildTimesheet`, báo cáo bảng công và lịch cá nhân.
 - `manualAttendance.service.ts`: điều chỉnh bản ghi và chấm công bù.
+
+## Nhân viên bị khóa (`status = LOCKED`)
+- `buildTimesheet` mặc định **ẩn** nhân viên `LOCKED` không còn dữ liệu phát sinh trong tháng (chấm công, đơn từ, ca làm); truyền `includeLocked=true` để hiện tất cả.
+- Mốc khóa lấy từ `Staff.lockedAt` (fallback `updatedAt` cho tài khoản khóa trước khi có trường này). Các ngày sau mốc khóa là `DAY_OFF`, không tính `ABSENT`, `notCheckedInToday` hay công lễ.
+- `rows[]` trả thêm `staffStatus`, `lockedAt`.
