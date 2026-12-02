@@ -49,6 +49,7 @@ export interface IStaff extends Document {
   insurance?: number;
   mustChangePassword?: boolean;
   status: StaffStatus;
+  lockedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -111,6 +112,7 @@ const StaffSchema = new Schema<IStaff>(
     insurance: { type: Number, default: 0, min: 0 },
     mustChangePassword: { type: Boolean, default: false },
     status: { type: String, enum: ['ACTIVE', 'LOCKED'], required: true, default: 'ACTIVE' },
+    lockedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

@@ -957,10 +957,11 @@
   - Phân quyền: Nhân viên tự xem lịch sử của mình; `CEO`, `HR` và `ADMIN` xem được của toàn bộ nhân viên.
 
 - `GET /api/v1/attendance/timesheet` (Role `CEO`, `HR` hoặc `ADMIN`) — **Bảng công tháng toàn công ty**
-  - Query: `?month=11&year=2026&department=OFFICE|SALES` (tuỳ chọn).
+  - Query: `?month=11&year=2026&department=OFFICE|SALES&includeLocked=false` (tuỳ chọn; `includeLocked=true` để hiện cả nhân viên đã bị khóa không còn phát sinh dữ liệu trong tháng).
   - Trả về ma trận nhân viên × ngày trong tháng + tổng hợp từng người:
     - `days[]`: `{ date, day, weekday, isToday, holiday?: { name, isOfficialDayOff } }`
-    - `rows[]`: `{ staffId, staffCode, staffName, department, role, cells: { [date]: Cell }, summary }`
+    - `rows[]`: `{ staffId, staffCode, staffName, department, role, staffStatus ('ACTIVE'|'LOCKED'), lockedAt (ISO string | null), contractType, standardHours, cells: { [date]: Cell }, summary }`
+      - Tài khoản `LOCKED` chỉ hiển thị mặc định nếu còn dữ liệu phát sinh trong tháng (chấm công, đơn từ, phân ca) hoặc khóa trong tháng đang xem; các ngày sau `lockedAt` không tính `ABSENT` / `notCheckedInToday`.
       - `Cell.code`: `ON_TIME | LATE | EARLY | LATE_EARLY | WFH | WORKING | MISSING_OUT | LEAVE | PAID_LEAVE | ABSENT | HOLIDAY | DAY_OFF | UNSCHEDULED | FUTURE` (`UNSCHEDULED`: dự phòng, hiện không dùng — Sales chưa xếp ca được coi là ngày làm)
       - `Cell` kèm `attendanceId, shiftCode, checkIn, checkOut, hours, lateMinutes, earlyMinutes, isHolidayWork, adjusted, note`.
       - `summary`: `{ standardDays, workUnits (công đi làm quy đổi), holidayPaidDays (công nghỉ lễ chính thức hưởng lương), paidUnits (tổng công tính lương = workUnits + holidayPaidDays), totalHours, lateCount, lateMinutes, earlyCount, earlyMinutes, missingCheckout, absentDays, leaveDays, wfhDays, holidayWorkDays, holidayWorkHours }`

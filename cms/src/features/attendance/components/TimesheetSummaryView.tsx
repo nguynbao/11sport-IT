@@ -31,7 +31,16 @@ export function SummaryView({ rows }: { rows: TimesheetRow[] }) {
             return (
               <tr key={r.staffId} className="hover:bg-slate-50">
                 <td className="px-3 py-2">
-                  <div className="font-bold text-slate-900">{r.staffName}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`font-bold ${r.staffStatus === "LOCKED" ? "text-slate-400" : "text-slate-900"}`}>
+                      {r.staffName}
+                    </span>
+                    {r.staffStatus === "LOCKED" && (
+                      <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[9px] font-bold shrink-0">
+                        Đã khóa
+                      </span>
+                    )}
+                  </div>
                   <div className="text-[10px] text-slate-400 font-mono">
                     {r.staffCode} • {r.department === "OFFICE" ? "Văn phòng" : "Bán hàng"} • chuẩn {r.standardHours}h/ngày
                   </div>

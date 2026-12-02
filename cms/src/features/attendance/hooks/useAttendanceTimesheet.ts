@@ -23,6 +23,7 @@ export function useAttendanceTimesheet() {
   const [department, setDepartment] = useState<Department | "ALL">("ALL");
   const [search, setSearch] = useState("");
   const [issueFilter, setIssueFilter] = useState<IssueFilter>("ALL");
+  const [includeLocked, setIncludeLocked] = useState(false);
   const [view, setView] = useState<ViewMode>("MATRIX");
 
   const [data, setData] = useState<TimesheetData | null>(null);
@@ -43,14 +44,14 @@ export function useAttendanceTimesheet() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchTimesheetApi({ month, year, department });
+      const res = await fetchTimesheetApi({ month, year, department, includeLocked });
       setData(res);
     } catch (err: any) {
       setError(err?.message || "Không tải được bảng công");
     } finally {
       setLoading(false);
     }
-  }, [month, year, department]);
+  }, [month, year, department, includeLocked]);
 
   useEffect(() => {
     load();
@@ -89,7 +90,7 @@ export function useAttendanceTimesheet() {
   useEffect(() => {
     timesheetPagination.resetPage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch, issueFilter, month, year, department]);
+  }, [debouncedSearch, issueFilter, month, year, department, includeLocked]);
 
   const totals = useMemo(() => {
     return filteredRows.reduce(
@@ -336,6 +337,8 @@ export function useAttendanceTimesheet() {
     setSearch,
     issueFilter,
     setIssueFilter,
+    includeLocked,
+    setIncludeLocked,
     view,
     setView,
     data,
