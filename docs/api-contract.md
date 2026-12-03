@@ -1430,7 +1430,7 @@
   - `POST /api/v1/inventory/transfers`: sinh `referenceCode` (`PXK-xxxx`) từ `max(số thứ tự PXK hiện có) + 1` thay vì đếm số lượng mã (tránh trùng mã khi lịch sử bị khuyết số).
   - `POST /api/v1/inventory/adjustments`: sinh `referenceCode` (`DC-xxxx`) từ `max(số thứ tự DC hiện có) + 1`.
 - **Bắt buộc chỉ định biến thể khi sản phẩm có nhiều phân loại:**
-  - `POST /api/v1/inventory/transfers` và `POST /api/v1/inventory/adjustments`: nếu sản phẩm có từ 2 biến thể có thuộc tính (`color` hoặc `size`) trở lên mà request không truyền `color`/`size` → trả `400 VARIANT_REQUIRED`. Nếu sản phẩm chỉ có duy nhất 1 biến thể có thuộc tính thì tự động gắn `color`/`size` của biến thể đó vào bút toán sổ kho.
+  - `POST /api/v1/inventory/transfers` và `POST /api/v1/inventory/adjustments`: nếu sản phẩm có từ 2 biến thể có thuộc tính (`color` hoặc `size`) trở lên mà request không truyền hoặc truyền thiếu phân loại dẫn tới khớp nhiều biến thể (VD chỉ truyền `color` khi sản phẩm có nhiều `size` cùng màu) → trả `400 VARIANT_REQUIRED`; nếu truyền `color`/`size` không khớp bất kỳ biến thể hiện có nào của sản phẩm → trả `400 VARIANT_NOT_FOUND` (không tự sinh biến thể mới). Nếu sản phẩm chỉ có duy nhất 1 biến thể có thuộc tính mà request để trống thì tự động gắn `color`/`size` của biến thể đó vào bút toán sổ kho.
 - **Hoàn thành phiếu nhập (`POST /api/v1/imports/:id/complete`):**
   - Dòng `isConfirmed = true` nhưng `actualQuantity = 0` không sinh bút toán `StockMovement` rác (`quantityChange = 0`).
   - Dòng `isConfirmed = false` trên phiếu đã hoàn thành được ghi nhận `actualQuantity = 0` (giữ `expectedQuantity` để đối chiếu) và bổ sung `discrepancyNote` nếu đang trống, tránh hiểu nhầm đã cộng tồn kho.

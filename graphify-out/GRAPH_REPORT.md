@@ -1,17 +1,17 @@
 # Graph Report - 11sport-IT  (2026-12-03)
 
 ## Corpus Check
-- 793 files · ~561,822 words
+- 793 files · ~562,387 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: (none) 9, .example 3, .css 2)
 
 ## Summary
-- 3852 nodes · 12999 edges · 155 communities (133 shown, 22 thin omitted)
+- 3852 nodes · 13001 edges · 155 communities (133 shown, 22 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 145 edges (avg confidence: 0.93)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `867bd9c9`
+- Built from commit: `c6faa804`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -172,7 +172,7 @@
 3. `formatVND()` - 84 edges
 4. `formatVND()` - 80 edges
 5. `apiRequest()` - 66 edges
-6. `normalizeToCompactUpperCode()` - 62 edges
+6. `normalizeToCompactUpperCode()` - 63 edges
 7. `Product` - 57 edges
 8. `formatNumberDots()` - 52 edges
 9. `getFloorStocks()` - 50 edges
@@ -284,7 +284,7 @@ Cohesion: 0.07
 Nodes (47): ProductCatalogMobileCards(), ProductCatalogTable(), ProductCatalogVariantSection(), ProductCatalogViewModel, ConsignmentTab(), DebtManagementModule(), DebtPaymentModal(), DebtManagementModuleProps (+39 more)
 
 ### Community 23 - "product.service.ts"
-Cohesion: 0.18
+Cohesion: 0.19
 Nodes (45): WarehouseFloor, findCodeConflicts(), prepareSchemeVariants(), inferActorRole(), adjustStock(), unpackSet(), isPriceManager(), transferStock() (+37 more)
 
 ### Community 24 - "printerPrintLabels.ts"

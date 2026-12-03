@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "docs/api-contract.md": {
-    "mtime": 1796278257.1993678,
-    "seen": 1796278277.7007601,
-    "ast_hash": "3540b0c2ae6904c09b259dc098284165",
+    "mtime": 1796279224.837483,
+    "seen": 1796279523.128425,
+    "ast_hash": "76dd338683996b0710ab3e5ca626b28c",
     "semantic_hash": ""
   },
   "docs/design/design-system.md": {
@@ -1224,9 +1224,9 @@
     "semantic_hash": ""
   },
   "server/src/services/inventory/warehouseFloor.rules.ts": {
-    "mtime": 1796270429.7138915,
-    "seen": 1796270740.516806,
-    "ast_hash": "2805e5bb775f8380f16d3b8e080763b0",
+    "mtime": 1796279225.8045573,
+    "seen": 1796279523.127719,
+    "ast_hash": "219c73945f75428061d6da5a4650d011",
     "semantic_hash": ""
   },
   "server/src/services/leave/index.ts": {
@@ -4704,15 +4704,15 @@
     "semantic_hash": ""
   },
   "server/tests/warehouse-safety-v51.test.ts": {
-    "mtime": 1796270480.7120152,
-    "seen": 1796270740.516984,
+    "mtime": 1796279556.2975004,
+    "seen": 1796279642.5450618,
     "ast_hash": "02616b988b2b63a6b04b95bdd5bb35bf",
     "semantic_hash": ""
   },
   "server/src/migrations/scripts/20261203000004-merge-duplicate-products-and-clean-legacy.ts": {
-    "mtime": 1796268964.990823,
-    "seen": 1796269021.691129,
-    "ast_hash": "e330d9c89c990e9935d98cd5464e477b",
+    "mtime": 1796279325.8085153,
+    "seen": 1796279523.127569,
+    "ast_hash": "319b3e7e026b6ef556a51180c3d987da",
     "semantic_hash": ""
   },
   "server/src/migrations/scripts/20261203000005-fix-variant-refs-categories-and-dup-restored.ts": {

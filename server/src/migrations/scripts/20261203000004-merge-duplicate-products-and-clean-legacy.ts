@@ -107,47 +107,79 @@ const migration: Migration = {
         p.legacyCode === 'VGEARBOX111470' ||
         (Array.isArray(p.legacyCodes) && p.legacyCodes.includes('VGEARBOX111470'))
     );
-    if (gbCollide.length > 1) {
-      for (const p of gbCollide) {
-        await write(`Gỡ legacyCode VGEARBOX111470 trùng trên ${p.code}`, async () => {
-          await backupCol.insertOne({
-            __migrationName: NAME,
-            kind: 'product_replace',
-            docId: p._id,
-            originalDoc: p,
+      if (gbCollide.length > 1) {
+        for (const p of gbCollide) {
+          await write(`Gỡ legacyCode VGEARBOX111470 trùng trên ${p.code}`, async () => {
+            const existingGbBackup = await backupCol.findOne({
+              __migrationName: NAME,
+              kind: 'product_replace',
+              docId: p._id,
+            });
+            if (!existingGbBackup) {
+              await saveBackup([
+                {
+                  __migrationName: NAME,
+                  kind: 'product_replace',
+                  docId: p._id,
+                  originalDoc: p,
+                },
+              ]);
+            }
+            const nextLegacies = (Array.isArray(p.legacyCodes) ? p.legacyCodes : []).filter(
+              (c: string) => c !== 'VGEARBOX111470'
+            );
+            const updateOps: Record<string, any> = {};
+            if (nextLegacies.length > 0) {
+              updateOps.$set = {
+                legacyCode: nextLegacies[0],
+                legacyCodes: nextLegacies,
+              };
+            } else {
+              updateOps.$unset = { legacyCode: '', legacyCodes: '' };
+            }
+            await prodCol.updateOne({ _id: p._id }, updateOps);
           });
-          const nextLegacies = (Array.isArray(p.legacyCodes) ? p.legacyCodes : []).filter(
-            (c: string) => c !== 'VGEARBOX111470'
-          );
-          const updateOps: Record<string, any> = {};
-          if (nextLegacies.length > 0) {
-            updateOps.$set = {
-              legacyCode: nextLegacies[0],
-              legacyCodes: nextLegacies,
-            };
-          } else {
-            updateOps.$unset = { legacyCode: '', legacyCodes: '' };
-          }
-          await prodCol.updateOne({ _id: p._id }, updateOps);
-        });
+        }
       }
-    }
 
-    // 2. Lập kế hoạch gộp 5 cặp sản phẩm trùng tên về mã mới
-    const idMap = new Map<string, string>(); // oldProductId -> keepProductId
-    const rootByOldId = new Map<string, string>(); // oldProductId -> newRootCode
-    const rootByOldCode = new Map<string, string>(); // oldRootCode -> newRootCode
-    const varMapByKey = new Map<string, string>(); // `${oldPid}|${variantKey}` -> newVariantCode
-    const varMapByOldVarCode = new Map<string, string>(); // oldVariantCode -> newVariantCode
-    const mergedKeepIds: string[] = [];
-
-    for (const spec of MERGE_SPECS) {
-      const keepProd = await prodCol.findOne({ code: spec.keepCode });
-      const mergeProd = await prodCol.findOne({ code: spec.mergeCode });
-      if (!keepProd || !mergeProd) {
-        log(`Bỏ qua cặp ${spec.keepCode} + ${spec.mergeCode} (đã gộp hoặc không tìm thấy)`);
-        continue;
+      // 2. Lập kế hoạch gộp 5 cặp sản phẩm trùng tên về mã mới (hỗ trợ resume nếu lần chạy trước dở dang)
+      const existingBackups = await backupCol.find({ __migrationName: NAME }).toArray();
+      const backupReplaceByCode = new Map<string, any>();
+      const backupInsertByCode = new Map<string, any>();
+      const backedUpRefKeys = new Set<string>();
+      const backedUpMovementIds = new Set<string>();
+      for (const b of existingBackups) {
+        if (b.kind === 'product_replace' && b.originalDoc?.code) {
+          backupReplaceByCode.set(String(b.originalDoc.code).toUpperCase(), b.originalDoc);
+        } else if (b.kind === 'product_insert' && b.originalDoc?.code) {
+          backupInsertByCode.set(String(b.originalDoc.code).toUpperCase(), b.originalDoc);
+        } else if (b.kind === 'ref_replace' && b.collection && b.docId) {
+          backedUpRefKeys.add(`${b.collection}:${String(b.docId)}`);
+        } else if (b.kind === 'movement_replace' && b.docId) {
+          backedUpMovementIds.add(String(b.docId));
+        }
       }
+
+      const idMap = new Map<string, string>(); // oldProductId -> keepProductId
+      const rootByOldId = new Map<string, string>(); // oldProductId -> newRootCode
+      const rootByOldCode = new Map<string, string>(); // oldRootCode -> newRootCode
+      const varMapByKey = new Map<string, string>(); // `${oldPid}|${variantKey}` -> newVariantCode
+      const varMapByOldVarCode = new Map<string, string>(); // oldVariantCode -> newVariantCode
+      const mergedKeepIds: string[] = [];
+      const pendingDeletes: { _id: any; code: string }[] = [];
+
+      for (const spec of MERGE_SPECS) {
+        const keepOrigBackup = backupReplaceByCode.get(spec.keepCode.toUpperCase());
+        const mergeOrigBackup = backupInsertByCode.get(spec.mergeCode.toUpperCase());
+        const liveKeep = await prodCol.findOne({ code: spec.keepCode });
+        const liveMerge = await prodCol.findOne({ code: spec.mergeCode });
+
+        const keepProd = keepOrigBackup || liveKeep;
+        const mergeProd = mergeOrigBackup || liveMerge;
+        if (!keepProd || !mergeProd) {
+          log(`Bỏ qua cặp ${spec.keepCode} + ${spec.mergeCode} (đã gộp hoặc không tìm thấy)`);
+          continue;
+        }
 
       const cat = catById.get(String(keepProd.categoryId));
       const cateCode = String(cat?.skuCode || 'A').trim().toUpperCase();
@@ -302,26 +334,44 @@ const migration: Migration = {
         if (lc) rootByOldCode.set(String(lc).toUpperCase(), newRoot);
       }
       mergedKeepIds.push(keepId);
+      pendingDeletes.push({ _id: mergeProd._id, code: mergeProd.code });
 
       await write(
         `Gộp ${keepProd.code} + ${mergeProd.code} -> ${newRoot} (tồn: ${f1 + f2})`,
         async () => {
-          await backupCol.insertMany([
-            {
+          const toBackup: Record<string, any>[] = [];
+          if (!keepOrigBackup) {
+            toBackup.push({
               __migrationName: NAME,
               kind: 'product_replace',
               docId: keepProd._id,
               originalDoc: keepProd,
-            },
-            {
+            });
+          }
+          if (!mergeOrigBackup) {
+            toBackup.push({
               __migrationName: NAME,
               kind: 'product_insert',
               docId: mergeProd._id,
               originalDoc: mergeProd,
-            },
-          ]);
+            });
+          }
+          await saveBackup(toBackup);
 
-          await prodCol.deleteOne({ _id: mergeProd._id });
+          // Nếu mã mới vô tình trùng code của mergeProd đang còn sống trên DB, đổi tạm code mergeProd để tránh đụng unique index;
+          // chỉ xoá hẳn mergeProd ở bước cuối cùng sau khi đã đồng bộ toàn bộ chứng từ & sổ kho.
+          if (liveMerge && String(liveMerge.code || '').toUpperCase() === newRoot) {
+            await prodCol.updateOne(
+              { _id: mergeProd._id },
+              {
+                $set: {
+                  code: `__MERGING_${String(mergeProd._id).toUpperCase()}`,
+                  versionCode: `__M_${String(mergeProd._id).slice(-6).toUpperCase()}`,
+                },
+              }
+            );
+          }
+
           await prodCol.updateOne(
             { _id: keepProd._id },
             {
@@ -450,14 +500,18 @@ const migration: Migration = {
         const originalClone = BSON.deserialize(BSON.serialize(doc));
         if (rc.mutate(doc)) {
           count += 1;
+          const refKey = `${rc.name}:${String(doc._id)}`;
           await write(`Cập nhật tham chiếu ${rc.name} (${doc.orderCode || doc.code || doc._id})`, async () => {
-            await backupCol.insertOne({
-              __migrationName: NAME,
-              kind: 'ref_replace',
-              collection: rc.name,
-              docId: doc._id,
-              originalDoc: originalClone,
-            });
+            if (!backedUpRefKeys.has(refKey)) {
+              await backupCol.insertOne({
+                __migrationName: NAME,
+                kind: 'ref_replace',
+                collection: rc.name,
+                docId: doc._id,
+                originalDoc: originalClone,
+              });
+              backedUpRefKeys.add(refKey);
+            }
             const { _id, ...rest } = doc;
             await col.replaceOne({ _id }, rest);
           });
@@ -501,16 +555,27 @@ const migration: Migration = {
           nextSet.referenceId = keepId;
         }
 
+        const movKey = String(m._id);
         await write(`Đồng bộ sổ kho ${newRoot} (${m.type} ${m.quantityChange}: ${before}->${after})`, async () => {
-          await backupCol.insertOne({
-            __migrationName: NAME,
-            kind: 'movement_replace',
-            docId: m._id,
-            originalDoc: m,
-          });
+          if (!backedUpMovementIds.has(movKey)) {
+            await backupCol.insertOne({
+              __migrationName: NAME,
+              kind: 'movement_replace',
+              docId: m._id,
+              originalDoc: m,
+            });
+            backedUpMovementIds.add(movKey);
+          }
           await movCol.updateOne({ _id: m._id }, { $set: nextSet });
         });
       }
+    }
+
+    // 5. Xoá sản phẩm nguồn ở bước cuối cùng (sau khi mọi chứng từ & sổ kho đã đồng bộ an toàn)
+    for (const del of pendingDeletes) {
+      await write(`Xoá sản phẩm nguồn đã gộp ${del.code}`, async () => {
+        await prodCol.deleteOne({ _id: del._id });
+      });
     }
 
     log(`Hoàn tất gộp ${mergedKeepIds.length} cặp sản phẩm về mã mới v5.0 và đồng bộ sổ kho`);
@@ -536,13 +601,14 @@ const migration: Migration = {
           db.collection(rec.collection).replaceOne({ _id: rec.docId }, rest)
         );
       } else if (rec.kind === 'product_insert') {
+        const { _id, ...rest } = rec.originalDoc;
         await write(`Khôi phục SP đã gộp ${rec.originalDoc.code}`, () =>
-          db.collection('products').insertOne(rec.originalDoc)
+          db.collection('products').replaceOne({ _id: rec.docId }, rest, { upsert: true })
         );
       } else if (rec.kind === 'product_replace') {
         const { _id, ...rest } = rec.originalDoc;
         await write(`Hoàn tác SP ${rec.originalDoc.code}`, () =>
-          db.collection('products').replaceOne({ _id: rec.docId }, rest)
+          db.collection('products').replaceOne({ _id: rec.docId }, rest, { upsert: true })
         );
       }
     }

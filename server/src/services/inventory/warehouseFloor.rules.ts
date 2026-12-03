@@ -603,8 +603,9 @@ export function nextSequentialRefCode(
 }
 
 /**
- * Với sản phẩm có từ 2 biến thể có thuộc tính (Màu/Size) trở lên, bắt buộc truyền phân loại cụ thể.
- * Với sản phẩm chỉ có duy nhất 1 biến thể có thuộc tính mà caller để trống, tự điền phân loại đó.
+ * Với sản phẩm đang có biến thể Màu/Size:
+ * - Nếu caller truyền color/size: bắt buộc khớp chính xác 1 biến thể đang tồn tại (nếu thiếu nửa phân loại khớp >=2 biến thể -> 400 VARIANT_REQUIRED; nếu không khớp biến thể nào -> 400 VARIANT_NOT_FOUND).
+ * - Nếu caller để trống: có >= 2 biến thể -> 400 VARIANT_REQUIRED; có đúng 1 biến thể -> tự điền phân loại đó.
  */
 export function resolveVariantOrRequire(
   product: any,
@@ -613,12 +614,59 @@ export function resolveVariantOrRequire(
 ): { color: string; size: string } {
   const cleanColor = String(color || '').trim();
   const cleanSize = String(size || '').trim().toUpperCase();
-  if (cleanColor || cleanSize) {
-    return { color: cleanColor, size: cleanSize };
-  }
 
   const floors = getFloorStocks(product);
   const namedVariants = floors.variants.filter((v) => Boolean(v.color || v.size));
+
+  if (cleanColor || cleanSize) {
+    if (namedVariants.length === 0) {
+      return { color: cleanColor, size: cleanSize };
+    }
+
+    const targetKey = buildVariantKey(cleanColor, cleanSize);
+    const exact = floors.variants.find((v) => v.variantKey === targetKey);
+    if (exact) {
+      return {
+        color: String(exact.color || '').trim(),
+        size: String(exact.size || '').trim().toUpperCase(),
+      };
+    }
+
+    const cc = normalizeToCompactUpperCode(cleanColor);
+    const ss = normalizeToCompactUpperCode(cleanSize);
+    const partialMatches = namedVariants.filter((v) => {
+      const vc = normalizeToCompactUpperCode(String(v.color || ''));
+      const vs = normalizeToCompactUpperCode(String(v.size || ''));
+      const colorOk = !cc || vc === cc;
+      const sizeOk = !ss || vs === ss;
+      return colorOk && sizeOk;
+    });
+
+    if (partialMatches.length > 1) {
+      throw new ApiError(
+        400,
+        'VARIANT_REQUIRED',
+        `Sản phẩm "${product?.name || product?.code || ''}" có ${partialMatches.length} phân loại khớp thông tin đã chọn. Vui lòng truyền đầy đủ Màu và Size của biến thể cần thao tác.`,
+        {
+          productId: String(product?._id || ''),
+          color: !cleanColor ? 'Bắt buộc chọn Màu' : '',
+          size: !cleanSize ? 'Bắt buộc chọn Size' : '',
+        }
+      );
+    }
+
+    throw new ApiError(
+      400,
+      'VARIANT_NOT_FOUND',
+      `Không tìm thấy biến thể (${[cleanColor, cleanSize].filter(Boolean).join(' / ')}) trên sản phẩm "${product?.name || product?.code || ''}".`,
+      {
+        productId: String(product?._id || ''),
+        color: cleanColor,
+        size: cleanSize,
+      }
+    );
+  }
+
   if (namedVariants.length > 1) {
     throw new ApiError(
       400,
