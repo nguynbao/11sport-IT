@@ -6,6 +6,7 @@ AlertCircle,
 CheckCircle2,
 Layers,
 ListChecks,
+Tag,
 Wrench,
 X
 } from "lucide-react";
@@ -135,6 +136,20 @@ export default function ServiceManagementModule({ currentUser }: { currentUser?:
               <span>Danh mục Loại Dịch Vụ ({serviceTypes.length})</span>
             </button>
           )}
+
+          {/* Ký gửi vợt 2hand: mọi vai trò xem được; Kế toán chỉ xem (quyền thao tác do useConsignment quyết định) */}
+          <button
+            type="button"
+            onClick={() => setSubTab("CONSIGNMENT")}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition ${
+              subTab === "CONSIGNMENT"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            <Tag className="w-4 h-4" />
+            <span>{isAccountantReadOnly ? "Ký gửi Vợt 2hand (Chỉ xem)" : "Ký gửi Vợt 2hand"}</span>
+          </button>
         </div>
       </div>
 
@@ -165,7 +180,7 @@ export default function ServiceManagementModule({ currentUser }: { currentUser?:
       {/* ================================================== */}
       <ServiceOrdersTab vm={vm} />
       <ServiceTypesTab vm={vm} />
-      {subTab === "TYPES" && canManageServices && (
+      {subTab === "CONSIGNMENT" && (
         <div className="pt-2">
           <ConsignmentTab currentUser={currentUser} />
         </div>

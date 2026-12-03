@@ -58,7 +58,7 @@ function toInputDate(raw?: string | null): string {
 export function useServiceManagement({ currentUser }: { currentUser?: StaffUser | null }) {
   const isAccountantReadOnly = currentUser?.role === "ACCOUNTANT";
   const canManageServices = !isAccountantReadOnly;
-  const [subTab, setSubTab] = useState<"ORDERS" | "TYPES">("ORDERS");
+  const [subTab, setSubTab] = useState<"ORDERS" | "TYPES" | "CONSIGNMENT">("ORDERS");
 
   // Thông báo chung
   const [errorMsg, setErrorMsg] = useState("");
