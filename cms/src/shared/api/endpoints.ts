@@ -84,6 +84,12 @@ export const API_ENDPOINTS = {
     orderPayments: (id: string) => `/service-orders/${id}/payments`,
   },
 
+  CONSIGNMENT: {
+    RACKETS: "/consignment-rackets",
+    racketById: (id: string) => `/consignment-rackets/${id}`,
+    racketStatus: (id: string) => `/consignment-rackets/${id}/status`,
+  },
+
   REPORTS: {
     REVENUE_DASHBOARD: "/reports/revenue-dashboard",
     PUSH_PRODUCTS: "/reports/push-products",
@@ -99,6 +105,7 @@ export const API_ENDPOINTS = {
     byId: (id: string) => `/attendance/${id}`,
     HISTORY: "/attendance/history",
     MY_CALENDAR: "/attendance/my-calendar",
+    MY_CALENDAR_NOTE: "/attendance/my-calendar/note",
     TIMESHEET: "/attendance/timesheet",
   },
 

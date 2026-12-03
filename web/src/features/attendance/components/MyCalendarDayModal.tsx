@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import type { LeaveRequestType, MyCalendarCell, MyCalendarDay } from "@/shared/types";
 import { isPaidLeaveEligible, LEAVE_REASON_MAX, createLeaveRequestApi } from "@/features/leave";
+import { saveMyCalendarNoteApi } from "../api";
 import { STATUS, LEAVE_TYPE_LABEL, LEAVE_STATUS, WEEK_HEADERS, fmtMinutes } from "../myCalendar.constants";
-import { CheckCircle2, AlertTriangle, Clock, X, Send, RefreshCw, Timer, FileText, Info } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Clock, X, Send, RefreshCw, Timer, FileText, Info, StickyNote } from "lucide-react";
 
 export default function MyCalendarDayModal({
   day,
@@ -14,6 +15,7 @@ export default function MyCalendarDayModal({
   multiplier,
   onClose,
   onRequestChangeOff,
+  onNoteSaved,
   onSubmitted,
 }: {
   day: MyCalendarDay;
@@ -23,6 +25,7 @@ export default function MyCalendarDayModal({
   multiplier: number;
   onClose: () => void;
   onRequestChangeOff?: (fromDate: string, sourceLeaveId?: string) => void;
+  onNoteSaved?: (date: string, note: string) => void;
   onSubmitted: (msg: string) => void;
 }) {
   const paidLeaveAllowed = isPaidLeaveEligible(contractType);
@@ -46,6 +49,26 @@ export default function MyCalendarDayModal({
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const [personalNote, setPersonalNote] = useState(cell.personalNote || "");
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteStatus, setNoteStatus] = useState<string | null>(null);
+
+  const handleSaveNote = async (nextText = personalNote) => {
+    setSavingNote(true);
+    setNoteStatus(null);
+    try {
+      const res = await saveMyCalendarNoteApi(day.date, nextText);
+      setPersonalNote(res.note);
+      onNoteSaved?.(day.date, res.note);
+      setNoteStatus(res.note ? "Đã lưu" : "Đã xóa");
+      setTimeout(() => setNoteStatus(null), 2000);
+    } catch (e: any) {
+      setNoteStatus(e?.message || "Lỗi lưu ghi chú");
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim()) {
@@ -66,7 +89,11 @@ export default function MyCalendarDayModal({
 
   return (
     <div className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div
+        className={`bg-white w-full ${
+          day.holiday?.note ? "sm:max-w-2xl" : "sm:max-w-md"
+        } rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto`}
+      >
         <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between">
           <div>
             <div className="text-xs font-semibold text-slate-500">
@@ -76,21 +103,57 @@ export default function MyCalendarDayModal({
               <span className={`w-3 h-3 rounded ${st.dot}`} />
               <span className="text-base font-extrabold text-slate-900">{st.label}</span>
             </div>
-            {day.holiday && (
-              <span
-                className={`inline-block mt-1.5 px-2 py-0.5 rounded text-[11px] font-bold ${day.holiday.isOfficialDayOff ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"
-                  }`}
-              >
-                {day.holiday.isOfficialDayOff ? "Lễ chính thức" : "Sự kiện"}: {day.holiday.name}
-              </span>
-            )}
           </div>
           <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-700">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="px-5 py-4 space-y-3 text-sm">
+        <div className="px-5 py-4 space-y-3.5 text-sm">
+          {day.holiday && (
+            <div className="pb-3 border-b border-slate-100 dark:border-slate-700/80 space-y-1.5">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                  day.holiday.isOfficialDayOff
+                    ? "bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200"
+                    : day.holiday.type === "REMINDER"
+                      ? "bg-[#DCFCE7] text-[#15803D] dark:bg-[#166534] dark:text-[#DCFCE7]"
+                      : "bg-[#CFFAFE] text-[#0E7490] dark:bg-[#155E75] dark:text-[#CFFAFE]"
+                }`}
+              >
+                {day.holiday.isOfficialDayOff
+                  ? "Lễ chính thức"
+                  : day.holiday.type === "REMINDER"
+                    ? "Nhắc nhở HR"
+                    : "Sự kiện"}
+              </span>
+              <div className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+                {day.holiday.name}
+              </div>
+              {day.holiday.note && (
+                <p className="text-sm leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre-line">
+                  {day.holiday.note}
+                </p>
+              )}
+              {day.holiday.reminder && (
+                <div className="mt-3 pt-3 border-t border-dashed border-slate-200 dark:border-slate-700/80 space-y-1.5">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#DCFCE7] text-[#15803D] dark:bg-[#166534] dark:text-[#DCFCE7]">
+                    🔔 Nhắc nhở HR
+                  </span>
+                  {day.holiday.reminder.title && (
+                    <div className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+                      {day.holiday.reminder.title}
+                    </div>
+                  )}
+                  {day.holiday.reminder.note && (
+                    <p className="text-sm leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre-line">
+                      {day.holiday.reminder.note}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           {cell.attendanceId ? (
             <div className="grid grid-cols-3 gap-2 text-center">
               <InfoBox label="Giờ vào" value={cell.checkIn || "—"} />
@@ -200,6 +263,50 @@ export default function MyCalendarDayModal({
               ))}
             </div>
           )}
+
+          {/* Ghi chú cá nhân */}
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-700/80 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                <StickyNote className="w-3.5 h-3.5 text-amber-500" />
+                Ghi chú cá nhân
+                <span className="text-[10px] font-normal text-slate-400">(chỉ mình bạn xem)</span>
+              </div>
+              {noteStatus && (
+                <span className="text-[11px] font-semibold text-teal-600 dark:text-amber-400">
+                  {noteStatus}
+                </span>
+              )}
+            </div>
+            <textarea
+              rows={2}
+              maxLength={1000}
+              value={personalNote}
+              onChange={(e) => setPersonalNote(e.target.value)}
+              placeholder="Ghi chú công việc cho bản thân ngày này..."
+              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 rounded-xl text-xs outline-none focus:ring-2 focus:ring-teal-500 resize-y"
+            />
+            <div className="flex items-center justify-end gap-2">
+              {Boolean(cell.personalNote) && (
+                <button
+                  type="button"
+                  disabled={savingNote}
+                  onClick={() => handleSaveNote("")}
+                  className="px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition cursor-pointer disabled:opacity-50"
+                >
+                  Xóa ghi chú
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={savingNote || personalNote.trim() === (cell.personalNote || "").trim()}
+                onClick={() => handleSaveNote(personalNote)}
+                className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg transition cursor-pointer disabled:opacity-40"
+              >
+                {savingNote ? "Đang lưu..." : "Lưu ghi chú"}
+              </button>
+            </div>
+          </div>
 
           {/* Nút xin chuyển ngày off sang ngày khác (khi ngày này là ngày nghỉ / đã xin off) */}
           {canChangeOffFromThisDay && onRequestChangeOff && (

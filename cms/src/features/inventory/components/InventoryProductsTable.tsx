@@ -151,10 +151,9 @@ export function InventoryProductsTable({ vm }: { vm: InventoryViewModel }) {
                                 {String(rowStt).padStart(2, "0")}
                               </span>
                               <span className="font-semibold text-slate-500">{p.code}</span>
-                              {(p.brandName || p.brand || p.versionName) && (
+                              {(p.brandName || p.brand) && (
                                 <span className="font-sans text-[10px] text-slate-400">
-                                  · {p.brandName || p.brand || ""}
-                                  {p.versionName ? ` ${p.versionName}` : ""}
+                                  · {p.brandName || p.brand}
                                 </span>
                               )}
                               {scannedQty > 0 && (
@@ -347,16 +346,9 @@ export function InventoryProductsTable({ vm }: { vm: InventoryViewModel }) {
                           {/* 2b. THƯƠNG HIỆU */}
                           <td className="py-3.5 px-3 align-top">
                             {(p.brandName || p.brand) ? (
-                              <div>
-                                <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold text-[11px] whitespace-nowrap">
-                                  {p.brandName || p.brand}
-                                </span>
-                                {p.versionName && (
-                                  <div className="mt-0.5 text-[10px] text-slate-400 whitespace-nowrap">
-                                    {p.versionName}
-                                  </div>
-                                )}
-                              </div>
+                              <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold text-[11px] whitespace-nowrap">
+                                {p.brandName || p.brand}
+                              </span>
                             ) : (
                               <span className="text-[11px] text-slate-400">—</span>
                             )}

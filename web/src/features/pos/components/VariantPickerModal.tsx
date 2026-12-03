@@ -6,6 +6,7 @@ import { ColorSwatchBadge, resolveVariantColorHexes } from "@/shared/ui/ColorSwa
 import { productDisplayPrice } from "../types";
 import type { PosCtx } from "../hooks/usePosTab";
 import { VariantColorGroup } from "./VariantColorGroup";
+import { ProductNoteInfoIcon } from "./ProductNoteInfoIcon";
 
 type VariantPickerModalProps = Pick<
   PosCtx,
@@ -91,9 +92,12 @@ export function VariantPickerModal({
                       {allVars.length} mã con · {colorTabs.length} màu
                     </span>
                   </div>
-                  <h3 className="font-extrabold text-lg mt-0.5 break-words">
-                    {variantPickerProduct.name}
-                  </h3>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <h3 className="font-extrabold text-lg break-words">
+                      {variantPickerProduct.name}
+                    </h3>
+                    <ProductNoteInfoIcon note={variantPickerProduct.note} tone="light" />
+                  </div>
                 </div>
                 <button
                   type="button"

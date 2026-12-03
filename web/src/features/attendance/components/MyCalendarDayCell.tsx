@@ -20,7 +20,8 @@ export function DayCell({
   const isUnpaidHoliday = cell.code === "HOLIDAY" && !cell.isPaidHoliday;
   const st = isUnpaidHoliday ? STATUS.DAY_OFF : STATUS[cell.code];
   const hasPending = (cell.leaveRequests || []).some((l) => l.status === "PENDING");
-  const eventHoliday = day.holiday && !day.holiday.isOfficialDayOff ? day.holiday : null;
+  const reminderHoliday = day.holiday && day.holiday.type === "REMINDER" ? day.holiday : null;
+  const eventHoliday = day.holiday && !day.holiday.isOfficialDayOff && !reminderHoliday ? day.holiday : null;
   const officialHoliday = day.holiday && day.holiday.isOfficialDayOff ? day.holiday : null;
   const shiftLabel =
     cell.shiftCode === "BOTH"
@@ -51,9 +52,15 @@ export function DayCell({
           x{multiplier} lương
         </span>
       )}
+      {/* Nhãn nhắc nhở HR */}
+      {!cell.isHolidayWork && reminderHoliday && (
+        <span className="pointer-events-none absolute top-[7px] -right-[22px] w-[78px] rotate-45 bg-[#16A34A] text-white text-[8px] font-black text-center py-[1px]">
+          Nhắc nhở
+        </span>
+      )}
       {/* Nhãn sự kiện (lễ kỷ niệm) */}
       {!cell.isHolidayWork && eventHoliday && (
-        <span className="pointer-events-none absolute top-[7px] -right-[22px] w-[78px] rotate-45 bg-amber-500 text-white text-[8px] font-black text-center py-[1px]">
+        <span className="pointer-events-none absolute top-[7px] -right-[22px] w-[78px] rotate-45 bg-[#0891B2] text-white text-[8px] font-black text-center py-[1px]">
           Sự kiện
         </span>
       )}
@@ -94,9 +101,17 @@ export function DayCell({
             {cell.checkIn}–{cell.checkOut || "--:--"}
           </div>
         )}
-        {(officialHoliday || eventHoliday) && (
+        {(officialHoliday || eventHoliday || reminderHoliday) && (
           <div className="hidden sm:block text-[9px] text-slate-500 truncate" title={day.holiday!.name}>
             {day.holiday!.name}
+          </div>
+        )}
+        {cell.personalNote && (
+          <div
+            className="text-[9px] font-medium text-slate-700 dark:text-slate-300 truncate"
+            title={`Ghi chú cá nhân: ${cell.personalNote}`}
+          >
+            📝 {cell.personalNote}
           </div>
         )}
         <div className="flex flex-wrap gap-0.5">

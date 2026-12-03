@@ -6,6 +6,7 @@ const buildId =
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: "standalone",
   reactStrictMode: true,
   env: {
     NEXT_PUBLIC_BUILD_ID: buildId,

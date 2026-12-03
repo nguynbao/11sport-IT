@@ -35,10 +35,29 @@ export async function createHolidayApi(data: {
   date: string;
   name: string;
   note?: string;
+  type?: "OFFICIAL" | "EVENT" | "REMINDER";
   isOfficialDayOff?: boolean;
 }): Promise<Holiday> {
   const res = await apiRequest<Holiday>(API_ENDPOINTS.HOLIDAYS.BASE, {
     method: "POST",
+    body: JSON.stringify(data),
+  });
+  return res.data;
+}
+
+export async function updateHolidayApi(
+  id: string,
+  data: {
+    date: string;
+    name: string;
+    note?: string;
+    type?: "OFFICIAL" | "EVENT" | "REMINDER";
+    isOfficialDayOff?: boolean;
+    reminder?: { title: string; note: string } | null;
+  }
+): Promise<Holiday> {
+  const res = await apiRequest<Holiday>(API_ENDPOINTS.HOLIDAYS.byId(id), {
+    method: "PUT",
     body: JSON.stringify(data),
   });
   return res.data;
@@ -99,9 +118,11 @@ export async function fetchTimesheetApi(params: {
   month: number;
   year: number;
   department?: Department | "ALL";
+  includeLocked?: boolean;
 }): Promise<TimesheetData> {
   const q = new URLSearchParams({ month: String(params.month), year: String(params.year) });
   if (params.department && params.department !== "ALL") q.set("department", params.department);
+  if (params.includeLocked) q.set("includeLocked", "true");
   const res = await apiRequest<TimesheetData>(`${API_ENDPOINTS.ATTENDANCE.TIMESHEET}?${q.toString()}`);
   return res.data;
 }
@@ -142,6 +163,20 @@ export async function createManualAttendanceApi(data: {
     method: "POST",
     body: JSON.stringify(data),
   });
+  return res.data;
+}
+
+export async function saveMyCalendarNoteApi(
+  date: string,
+  note: string
+): Promise<{ date: string; note: string }> {
+  const res = await apiRequest<{ date: string; note: string }>(
+    API_ENDPOINTS.ATTENDANCE.MY_CALENDAR_NOTE,
+    {
+      method: "PUT",
+      body: JSON.stringify({ date, note }),
+    }
+  );
   return res.data;
 }
 

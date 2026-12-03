@@ -3,7 +3,6 @@
 > **v5.0 (2026-11-17)**: Chuẩn hoá mã sản phẩm `CATE + BRAND + VERSION + MÀU + SIZE`, danh mục Thương hiệu (`/brands`), giá theo biến thể, `POST /products/preview-code`, `GET /products/lookup`. Xem **mục 2.19**.
 
 > Mọi thay đổi chạm API giữa `server/`, `web/`, và `cms/` bắt buộc phải cập nhật tài liệu này TRƯỚC khi code.
-
 ## 1. Quy ước chung
 - **Base URL**: `http://localhost:4000/api/v1`
 - **Định dạng tiền tệ**: Số nguyên (`integer`), đơn vị `VND` (không dùng số thực).
@@ -122,10 +121,12 @@
   - Body: `{ "name": "string", "categoryId": "string", "unit": "string", "sellingPrice": 250000, "costPrice": 180000, "stock"?: 20, "stockFloor1"?: 12, "stockFloor2"?: 8, "allowDirectStock"?: boolean, "parentSetProductId"?: "string", "packSize"?: 12 }`
   - Lưu ý: Không cho phép sửa `code`. Sửa `stock` / `stockFloor1` / `stockFloor2` trực tiếp mặc định bị chặn (`400 STOCK_DIRECT_EDIT_FORBIDDEN`), trừ khi `ADMIN` gửi kèm `allowDirectStock: true` từ CMS (hệ thống sẽ cập nhật tồn kho tầng + tổng tồn kho và tự động ghi `StockMovement` loại `IMPORT` nếu tăng hoặc `ADJUSTMENT` nếu giảm cho từng kho tầng `FLOOR_1` / `FLOOR_2` tương ứng, kèm `performedBy`, `performedByName`, `performedByRole` để cân bằng Sổ kho).
   - *(v1.1 & v2.4)* Role `CEO`, `ADMIN` và `ACCOUNTANT` được phép cập nhật `sellingPrice`, `costPrice`, `stock` (`allowDirectStock: true`) và cấu hình liên kết Bộ ↔ Lẻ (`parentSetProductId`, `packSize`); role khác → `403 SELLING_PRICE_FORBIDDEN` / `403 COST_PRICE_FORBIDDEN` / `403 DIRECT_STOCK_FORBIDDEN`.
-- `DELETE /api/v1/products/:id` *(v1.8)*
-  - Chỉ role `ADMIN` được xóa sản phẩm (`403 PRODUCT_DELETE_FORBIDDEN` nếu role khác).
-  - Xóa sản phẩm theo `id` và dọn các bút toán `StockMovement` liên quan để Báo cáo tồn kho luôn đồng nhất.
-  - Response: `{ "data": { "deleted": true, "_id": "...", "code": "...", "name": "..." }, "meta": {} }`
+- `DELETE /api/v1/products/:id` *(v1.8 & v5.1)*
+  - Chỉ role `CEO` / `ADMIN` / `ACCOUNTANT` được xóa sản phẩm (`403 PRODUCT_DELETE_FORBIDDEN` nếu role khác).
+  - **Bảo vệ dữ liệu lịch sử (v5.1):** Nếu sản phẩm đã phát sinh chứng từ (`orders`, `importreceipts`, `returnexchanges`, `promotions`), đang được liên kết làm `parentSetProductId` của sản phẩm lẻ khác, hoặc đã có bút toán sổ kho giao dịch thực tế (`SALE`, `RETURN`, `EXCHANGE_IN`, `EXCHANGE_OUT`, `TRANSFER`, `IMPORT` theo phiếu nhập, hoặc tách bộ `TB-*`):
+    - Nếu sản phẩm còn tồn kho (`stock > 0`): trả `409 PRODUCT_HAS_HISTORY_AND_STOCK` yêu cầu điều chỉnh tồn về `0` hoặc chuyển sang trạng thái Ngưng kinh doanh (`INACTIVE`).
+    - Nếu tồn kho bằng `0`: **không xóa cứng sản phẩm và không xóa `StockMovement`**, hệ thống chuyển sản phẩm sang `status: "INACTIVE"` và trả `200`: `{ "data": { "deleted": false, "deactivated": true, "status": "INACTIVE", "_id": "...", "code": "...", "name": "..." }, "meta": { "softDeleted": true } }`.
+  - Chỉ khi sản phẩm mới tạo nhầm và chưa gắn với bất kỳ chứng từ giao dịch nào ở trên thì mới xóa cứng bản ghi sản phẩm và trả `{ "data": { "deleted": true, "_id": "...", "code": "...", "name": "..." }, "meta": {} }`.
 - *(v1.1, v1.6, v1.9 & v3.0)* Trường của `Product`:
   - `costPrice`: giá gốc / giá nhập gần nhất, VND, số nguyên ≥ 0, mặc định `0`. Response `GET /products`, `GET /inventory/report`, `GET /inventory/movements` **ẩn hoàn toàn** `costPrice` với role `SALES`.
   - `stockFloor1`: số lượng tồn tại **Kho Tầng 1** (mặc định bằng `stock` đối với dữ liệu cũ).
@@ -415,6 +416,7 @@
     - Khớp chính xác từng dòng hàng trong `order.items` theo `lineIndex` (ưu tiên nếu truyền và khớp `productId`), hoặc theo `productId + (color, size)` còn hạn mức trả; nếu client không truyền `color`/`size`/`lineIndex` khi đơn có nhiều biến thể cùng `productId`, hệ thống tự động phân bổ vào các dòng cùng `productId` còn hạn mức trả thay vì cộng dồn vào dòng đầu tiên.
     - Kiểm tra số lượng trả của từng dòng không vượt quá `purchasedQty - alreadyReturnedQty`.
     - Hàng trả có `condition === "GOOD"` được cộng lại vào tồn Kho Tầng 1 đúng biến thể `(color, size)` (`+quantity`), ghi `StockMovement` loại `RETURN` / `EXCHANGE_IN`. Hàng `DAMAGED` không cộng tồn kho bán.
+    - Hàng trả `GOOD` của sản phẩm có biến thể phải khớp **duy nhất 1 biến thể hiện có** (khớp chính xác `color/size`, hoặc duy nhất 1 biến thể cùng màu khi chứng từ cũ thiếu size). Nếu không xác định được (VD dòng bán chỉ lưu màu nhưng nay có nhiều size cùng màu) thì `POST /returns` và `POST /returns/calculate` trả `400 RETURN_VARIANT_UNMATCHED` **trước khi ghi dữ liệu**, không tạo biến thể mới và không đổi tồn kho. Hàng `DAMAGED` không bị ràng buộc này.
     - Hàng đổi mới (`exchangeItems`):
       - Cho phép tra cứu sản phẩm đổi theo `productId`, `code` gốc hoặc mã vạch / mã biến thể con (`variantCode` / `barcode`).
       - Chuẩn hóa phân loại `(color, size)` theo biến thể thực tế: nếu không truyền `color`/`size` khi sản phẩm chỉ có 1 biến thể khả dụng thì tự động gán biến thể đó; nếu sản phẩm có nhiều biến thể khả dụng mà không chỉ định thì trả `400 EXCHANGE_VARIANT_REQUIRED`; nếu truyền biến thể không tồn tại thì trả `400 EXCHANGE_VARIANT_NOT_FOUND`.
@@ -430,7 +432,7 @@
       - Khi trả `take` đơn vị trên tổng `quantity_i` của dòng `i`: thành tiền hoàn của phần trả = `round(take / quantity_i * N_i)`, lần trả cuối cùng của dòng `i` nhận toàn bộ phần `N_i` còn lại chưa hoàn (đảm bảo khi trả hết đơn thì `Σ returnSubtotal = S - B = afterBillDiscount` khớp 100%).
       - `returnSubtotal`: tổng tiền hàng thuần (`N_i` phần trả) của các sản phẩm trả lại (`sum(lineTotal)` của `returnItems`).
       - Mỗi dòng `returnItems[]` lưu thêm `unitCost` (lấy `originalLine.unitCost ?? product.costPrice`); mỗi dòng `exchangeItems[]` lưu thêm `unitCost` (`product.costPrice` tại thời điểm đổi).
-      - `refundedCardFee`: nếu đơn gốc thanh toán bằng thẻ có thu phí (`order.cardFee > 0`), hoàn lại phí thẻ cho khách theo tỷ lệ giá trị hàng trả trên `afterBillDiscount` (`S - B`, tương đương tỷ lệ trên `subtotal`), hoặc hoàn trọn vẹn toàn bộ phần phí thẻ còn lại của đơn khi tất cả các dòng hàng có giá trị trong đơn đã được trả hết, đảm bảo tổng phí thẻ hoàn qua các lần không vượt quá `order.cardFee`. Nếu đơn gốc không thu phí thẻ thì `refundedCardFee = 0`.
+      - `refundedCardFee`: nếu đơn gốc thanh toán bằng thẻ có thu phí (`order.cardFee > 0`), hoàn lại phí thẻ cho khách theo tỷ lệ giá trị hàng trả trên `afterBillDiscount` (`S - B`, tương đương tỷ lệ trên `subtotal`), hoặc hoàn trọn vẹn toàn bộ phần phí thẻ còn lại của đơn khi tất cả các dòng hàng có giá trị trong đơn đã được trả hết, đảm bảo tổng phí thẻ hoàn qua các lần không vượt quá `order.cardFee`. Nếu đơn gốc không thu phí thẻ thì `refundedCardFee = 0`. **Chỉ hoàn phí thẻ khi giao dịch là TRẢ HÀNG (`type = "RETURN"`, không có `exchangeItems`); khi ĐỔI HÀNG (`type = "EXCHANGE"` hoặc có `exchangeItems`) thì `refundedCardFee = 0` — đổi hàng không hoàn phí quẹt thẻ.**
       - `returnTotal = returnSubtotal + refundedCardFee`.
       - `netDifference = exchangeTotal - returnTotal` (dương: khách trả thêm `additionalCharge` thu ngay tại quầy không cộng vào nợ; âm: tổng nghĩa vụ hoàn cho khách `refundAmount = |netDifference|`).
       - **Quy tắc đổi lên giá trị theo giá niêm yết (`EXCHANGE_DOWNGRADE_NOT_ALLOWED`)**:
@@ -957,10 +959,11 @@
   - Phân quyền: Nhân viên tự xem lịch sử của mình; `CEO`, `HR` và `ADMIN` xem được của toàn bộ nhân viên.
 
 - `GET /api/v1/attendance/timesheet` (Role `CEO`, `HR` hoặc `ADMIN`) — **Bảng công tháng toàn công ty**
-  - Query: `?month=11&year=2026&department=OFFICE|SALES` (tuỳ chọn).
+  - Query: `?month=11&year=2026&department=OFFICE|SALES&includeLocked=false` (tuỳ chọn; `includeLocked=true` để hiện cả nhân viên đã bị khóa không còn phát sinh dữ liệu trong tháng).
   - Trả về ma trận nhân viên × ngày trong tháng + tổng hợp từng người:
     - `days[]`: `{ date, day, weekday, isToday, holiday?: { name, isOfficialDayOff } }`
-    - `rows[]`: `{ staffId, staffCode, staffName, department, role, cells: { [date]: Cell }, summary }`
+    - `rows[]`: `{ staffId, staffCode, staffName, department, role, staffStatus ('ACTIVE'|'LOCKED'), lockedAt (ISO string | null), contractType, standardHours, cells: { [date]: Cell }, summary }`
+      - Tài khoản `LOCKED` chỉ hiển thị mặc định nếu còn dữ liệu phát sinh trong tháng (chấm công, đơn từ, phân ca) hoặc khóa trong tháng đang xem; các ngày sau `lockedAt` không tính `ABSENT` / `notCheckedInToday`.
       - `Cell.code`: `ON_TIME | LATE | EARLY | LATE_EARLY | WFH | WORKING | MISSING_OUT | LEAVE | PAID_LEAVE | ABSENT | HOLIDAY | DAY_OFF | UNSCHEDULED | FUTURE` (`UNSCHEDULED`: dự phòng, hiện không dùng — Sales chưa xếp ca được coi là ngày làm)
       - `Cell` kèm `attendanceId, shiftCode, checkIn, checkOut, hours, lateMinutes, earlyMinutes, isHolidayWork, adjusted, note`.
       - `summary`: `{ standardDays, workUnits (công đi làm quy đổi), holidayPaidDays (công nghỉ lễ chính thức hưởng lương), paidUnits (tổng công tính lương = workUnits + holidayPaidDays), totalHours, lateCount, lateMinutes, earlyCount, earlyMinutes, missingCheckout, absentDays, leaveDays, wfhDays, holidayWorkDays, holidayWorkHours }`
@@ -981,6 +984,11 @@
   - Bổ sung `summary`: `overtimeDays`, `overtimeMinutes`, `pendingRequests`, `paidLeaveEntitled` (tổng số ngày phép có lương khả dụng tích lũy đến tháng đang xem = phép thử việc được cộng + phép các tháng chính thức - phép đã dùng các tháng trước), `paidLeaveFromProbation` (số ngày phép tích lũy từ giai đoạn thử việc: `0 | 1 | 2`), `paidLeaveTotalEarned` (tổng ngày phép tích lũy từ đầu), `paidLeaveUsedTotal` (tổng ngày phép đã dùng từ đầu), `paidLeaveUsed` (số ngày phép dùng trong tháng), `paidLeaveRemaining` (số ngày phép còn lại để dành sang tháng sau), `paidLeaveForfeited` (`0` vì ngày phép được cộng dồn để dành, không bị mất khi qua tháng mới), `salesOffEntitled` (`4` với khối `SALES`, `0` với khối `OFFICE`), `salesOffUsed`, `salesOffRemaining`.
   - `Cell.code = "PAID_LEAVE"`: nghỉ phép có lương đã duyệt → **+1 công/ngày** (cộng toàn bộ `paidLeaveUsed` trong tháng vào `paidUnits`).
   - Đi làm ngày lễ chính thức hiển thị nhãn **x4 lương** (100% lương ngày lễ + ≥ 300% lương làm việc ngày lễ).
+  - `Cell.personalNote` (string, tuỳ chọn): ghi chú công việc cá nhân của chính nhân viên cho ngày đó (chỉ chủ sở hữu xem được).
+
+- `PUT /api/v1/attendance/my-calendar/note` (Mọi nhân viên trừ `ADMIN` và `CEO`) — **Lưu / xóa ghi chú công việc cá nhân theo ngày trên Lịch công của tôi**
+  - Body: `{ "date": "2026-12-08", "note": "string (tối đa 1000 ký tự; truyền rỗng để xóa ghi chú)" }`
+  - Response: `{ "data": { "date": "2026-12-08", "note": "..." } }`.
 
 - `PATCH /api/v1/attendance/:id` (Role `CEO`, `HR` hoặc `ADMIN`) — **Điều chỉnh giờ công, Chuyển sang OFF/WFH & Xét duyệt tăng ca** (quên check-out, sai giờ, đổi hình thức làm việc trực tiếp/WFH, chuyển ngày đó thành ngày nghỉ OFF/PAID_LEAVE, xét duyệt check-out trễ của Sales hoặc giao tăng ca cho Văn phòng)
   - Body: `{ "checkIn"?: "08:30", "checkOut"?: "17:30", "shiftCode"?: "SHIFT_1|SHIFT_2|BOTH|OFF", "checkInType"?: "STANDARD|WFH", "offType"?: "OFF|PAID_LEAVE", "overtimeStatus"?: "NONE|PENDING|APPROVED|REJECTED", "overtimeApprovedMinutes"?: number, "reason": "string (bắt buộc)" }`
@@ -1136,15 +1144,33 @@
 - `DELETE /api/v1/shifts/handover/:id` (Role `ADMIN`)
   - Admin xóa phiếu bàn giao ca bị lập nhầm trên CMS.
 
-#### D. Cấu hình Ngày Lễ (`/holidays`)
+#### D. Cấu hình Ngày Lễ, Sự kiện & Nhắc Nhở (`/holidays`)
+- Mỗi ngày (`date`) có tối đa **1 mục chính** (lễ chính thức / sự kiện **hoặc** nhắc nhở đứng riêng). **Nhắc nhở là phần con có thể gắn vào mục lễ / sự kiện của ngày đó**; ở ngày không có lễ / sự kiện vẫn có thể thêm nhắc nhở đứng riêng.
 - `GET /api/v1/holidays`
   - Query: `?year=2026` (mặc định năm hiện tại).
-  - Trả về danh sách các ngày lễ trong năm (hợp nhất giữa các ngày lễ công ty trong DB và lịch lễ Việt Nam theo năm từ API công khai `Nager.Date` + bộ lịch Âm - Dương lịch Việt Nam: Tết Dương Lịch, Tết Nguyên Đán, Giỗ Tổ Hùng Vương 10/3 ÂL, 30/4, 1/5, Quốc Khánh 2/9 và các ngày lễ lớn tại Việt Nam).
+  - Trả về danh sách các ngày lễ, sự kiện và nhắc nhở trong năm (hợp nhất giữa dữ liệu công ty trong DB và lịch lễ Việt Nam theo năm từ API công khai `Nager.Date` + bộ lịch Âm - Dương lịch Việt Nam).
+  - Mỗi phần tử gồm: `{ _id, date, name, note?, type: "OFFICIAL" | "EVENT" | "REMINDER", isOfficialDayOff: boolean, lunarDate?, reminder: { title, note } | null }`.
+    - `OFFICIAL`: Nghỉ lễ chính thức (`isOfficialDayOff: true`, được tính tăng lương khi đi làm / nghỉ hưởng lương theo quy định).
+    - `EVENT`: Lễ sự kiện / Kỷ niệm (`isOfficialDayOff: false`, không tính tăng lương).
+    - `REMINDER`: Nhắc nhở **đứng riêng** (`isOfficialDayOff: false`, ngày làm việc bình thường — HR ghi chú/nhắc nhở truyền xuống nhân sự, không ảnh hưởng công/lương). `name` / `note` chính là tiêu đề / nội dung nhắc nhở; `reminder = null`.
+    - `reminder` (chỉ có ý nghĩa với `OFFICIAL` / `EVENT`): nhắc nhở **con** của ngày lễ / sự kiện, **không** làm thay đổi `type`, `isOfficialDayOff` hay công / lương của ngày đó.
 - `POST /api/v1/holidays/sync-vn` (Role `HR` hoặc `ADMIN`)
-  - Body: `{ "year": 2026 }` — Đồng bộ và lưu lịch ngày lễ Việt Nam của năm đó vào DB công ty.
+  - Body: `{ "year": 2026 }` — Đồng bộ và lưu lịch ngày lễ Việt Nam của năm đó vào DB công ty (lưu kèm `type`). Giữ nguyên nhắc nhở con đã gắn.
 - `POST /api/v1/holidays` (Role `HR` hoặc `ADMIN`)
-  - Body: `{ "date": "2026-01-01", "name": "Tết Dương Lịch", "note": "Nghỉ lễ toàn quốc" }`.
+  - Body: `{ "date": "2026-01-01", "name": "Tết Dương Lịch", "note": "Nghỉ lễ toàn quốc", "type": "OFFICIAL" | "EVENT" | "REMINDER", "isOfficialDayOff"?: boolean }`.
+  - Nếu không truyền `type`, mặc định suy từ `isOfficialDayOff` (`true` -> `"OFFICIAL"`, `false` -> `"EVENT"`). Nếu `type === "REMINDER"`, `isOfficialDayOff` luôn là `false`.
+  - `type = "REMINDER"` trên ngày **đã có lễ / sự kiện** (kể cả lễ mặc định VN chưa lưu DB): server **gắn vào ngày đó như nhắc nhở con** (`name` → `reminder.title`, `note` → `reminder.note`), **không** thay thế lễ / sự kiện. Nếu ngày đó đã có nhắc nhở con → `400 DUPLICATE_REMINDER` (dùng `PUT` để sửa).
+  - `type = "REMINDER"` trên ngày trống: tạo nhắc nhở đứng riêng. Trên ngày đã có nhắc nhở đứng riêng → `400 DUPLICATE_HOLIDAY`.
+  - `type = "OFFICIAL" | "EVENT"` trên ngày đang có nhắc nhở đứng riêng: nhắc nhở đó được **giữ lại làm nhắc nhở con** của lễ / sự kiện mới. Ngày đã có lễ / sự kiện lưu trong DB → `400 DUPLICATE_HOLIDAY`.
+- `PUT /api/v1/holidays/:id` (Role `HR` hoặc `ADMIN`)
+  - Body: `{ "date"?: "2026-01-01", "name"?: "...", "note"?: "...", "type"?: "OFFICIAL" | "EVENT" | "REMINDER", "isOfficialDayOff"?: boolean, "reminder"?: { "title": "...", "note": "..." } | null }`.
+  - Hỗ trợ sửa cả ngày lễ đã lưu trong DB lẫn ngày lễ mặc định VN (`id` dạng `vn-YYYY-MM-DD`, tự động lưu đè vào DB).
+  - `reminder`: đặt / cập nhật nhắc nhở con của lễ / sự kiện; `null` (hoặc `title` & `note` rỗng) để xóa. Không truyền thì giữ nguyên. Bị bỏ qua khi `type = "REMINDER"`.
+  - Không cho đổi lễ / sự kiện thành `REMINDER` (`400 VALIDATION_ERROR`) để tránh làm mất ngày lễ; muốn nhắc việc thì gắn nhắc nhở con.
+  - Dời `date` sang ngày đã có mục khác → `400 DUPLICATE_HOLIDAY`; dời ngày lễ VN thì ngày VN gốc được ẩn. Nhắc nhở con đi theo ngày lễ khi dời.
 - `DELETE /api/v1/holidays/:id` (Role `HR` hoặc `ADMIN`).
+  - Xóa lễ / sự kiện đang có nhắc nhở con: lễ / sự kiện bị xóa, nhắc nhở con **được giữ lại thành nhắc nhở đứng riêng** của ngày đó. Muốn xóa riêng nhắc nhở con dùng `PUT` với `reminder: null`.
+- Các endpoint khác trả thêm `holiday.reminder` trong `days[].holiday` của `GET /attendance/timesheet` và `GET /attendance/my-calendar`: `{ name, isOfficialDayOff, type, note, reminder: { title, note } | null }`.
 
 #### E. Kiểm tra Phiên bản Build trên Web & CMS (`GET /api/version`)
 - `GET /api/version` (Next.js App Router endpoint trên `web/` và `cms/`, header `Cache-Control: no-store, no-cache, must-revalidate`)
@@ -1419,3 +1445,57 @@
 #### L. Chuyển đổi dữ liệu cũ (chỉ DB local)
 - Migration `20261117000001-seed-brands-and-category-skucodes` (chạy cả prod, chỉ thêm dữ liệu): đặt `skuCode` cho Category, tạo Brand từ `KNOWN_BRANDS` + brand đang có trong sản phẩm, Brand hệ thống `NN`.
 - Script `npm run recode:products -- --dry-run` / `-- --apply <file.csv>` (`server/src/scripts/recodeProducts.ts`): **từ chối chạy** nếu `MONGODB_URI` không phải `127.0.0.1`/`localhost` hoặc là `mongodb+srv`.
+
+---
+
+### v5.1 — Gia cố an toàn dữ liệu Kho, Biến thể & Mật khẩu
+- **Bảo toàn mã con cũ (`legacyVariantCodes`) khi chuẩn hoá biến thể:** Mọi thao tác đi qua `normalizeVariants` nếu làm thay đổi `variantCode` của biến thể đã có mã trước đó thì tự động lưu mã cũ vào `legacyVariantCode` (nếu chưa có) và mảng `legacyVariantCodes` để máy quét barcode tra cứu không bị đứt gãy.
+- **Sinh mã chứng từ nội bộ không trùng lặp:**
+  - `POST /api/v1/inventory/transfers`: sinh `referenceCode` (`PXK-xxxx`) từ `max(số thứ tự PXK hiện có) + 1` thay vì đếm số lượng mã (tránh trùng mã khi lịch sử bị khuyết số).
+  - `POST /api/v1/inventory/adjustments`: sinh `referenceCode` (`DC-xxxx`) từ `max(số thứ tự DC hiện có) + 1`.
+- **Bắt buộc chỉ định biến thể khi sản phẩm có nhiều phân loại:**
+  - `POST /api/v1/inventory/transfers` và `POST /api/v1/inventory/adjustments`: nếu sản phẩm có từ 2 biến thể có thuộc tính (`color` hoặc `size`) trở lên mà request không truyền hoặc truyền thiếu phân loại dẫn tới khớp nhiều biến thể (VD chỉ truyền `color` khi sản phẩm có nhiều `size` cùng màu) → trả `400 VARIANT_REQUIRED`; nếu truyền `color`/`size` không khớp bất kỳ biến thể hiện có nào của sản phẩm → trả `400 VARIANT_NOT_FOUND` (không tự sinh biến thể mới). Nếu sản phẩm chỉ có duy nhất 1 biến thể có thuộc tính mà request để trống thì tự động gắn `color`/`size` của biến thể đó vào bút toán sổ kho.
+- **Hoàn thành phiếu nhập (`POST /api/v1/imports/:id/complete`):**
+  - Dòng `isConfirmed = true` nhưng `actualQuantity = 0` không sinh bút toán `StockMovement` rác (`quantityChange = 0`).
+  - Dòng `isConfirmed = false` trên phiếu đã hoàn thành được ghi nhận `actualQuantity = 0` (giữ `expectedQuantity` để đối chiếu) và bổ sung `discrepancyNote` nếu đang trống, tránh hiểu nhầm đã cộng tồn kho.
+- **Trả hàng khớp biến thể hiện có (`POST /api/v1/returns`):** `color`/`size` trên dòng chứng từ cũ được quy đổi về biến thể DUY NHẤT cùng màu đang tồn tại của sản phẩm (VD đơn ghi "Xanh Lá" → biến thể "Xanh Lá / 40 LỖ"); hàng cộng lại vào đúng biến thể đó, không tạo biến thể mới. Không xác định duy nhất → giữ nguyên hành vi cũ.
+- **Tra cứu mã rút gọn (`GET /api/v1/products/lookup`):** nếu mã tem rút gọn Code128 khớp nhiều biến thể: ưu tiên biến thể duy nhất còn tồn Kho Tầng 1; vẫn nhập nhằng → `409 AMBIGUOUS_BARCODE` (`fields.candidates` = danh sách mã con) để nhân viên chọn thủ công, không chọn bừa.
+- **Mật khẩu nhân viên (`POST /api/v1/auth/login`, `POST /api/v1/auth/change-password`, CRUD Staff):**
+  - Mật khẩu mới băm bằng `crypto.scryptSync` kèm salt ngẫu nhiên 16 byte theo định dạng `scrypt$<saltHex>$<hashHex>`.
+  - `verifyPassword` tương thích ngược với hash SHA-256 cũ; khi đăng nhập thành công bằng hash cũ, server tự động nâng cấp `passwordHash` sang `scrypt` mà không đổi response API.
+
+
+### 2.20 Ký gửi Vợt 2hand (`/consignment-rackets`) *(v5.1)*
+
+Dịch vụ **kết nối ký gửi** (thông tin tối giản: tên sản phẩm, thương hiệu, giá, tên + SĐT chủ, ghi chú): shop bán hộ vợt 2hand cho khách, **không thu phí/hoa hồng** — giá bán = đúng giá chủ muốn bán. Mỗi sản phẩm là **một bản ghi duy nhất** (không có số lượng). Chỉ bán tại cửa hàng; không đi qua giỏ hàng/đơn hàng POS. Giai đoạn 1 chưa có đối soát tiền (chỉ ghi nhận trạng thái `PAID_OUT`).
+
+**Phân quyền:** xem = `CEO`, `ADMIN`, `ACCOUNTANT`, `SALES`; tạo/sửa/đổi mọi trạng thái = `CEO`, `ADMIN`; **`SALES` (nhân viên Web) chỉ xem và đánh dấu `SOLD`** (các trạng thái khác → `403 FORBIDDEN`); xoá = `CEO`, `ADMIN` (chỉ khi `PENDING`). Giá & thông tin chủ ký gửi công khai nội bộ cho mọi vai trò trên.
+
+**Trạng thái (`status`) & chuyển hợp lệ**
+
+| Từ | Sang |
+|---|---|
+| `PENDING` (Chờ duyệt/nhập kho) | `ON_SALE`, `RETURNED` |
+| `ON_SALE` (Đang bán) | `RESERVED`, `SOLD`, `RETURNED` |
+| `RESERVED` (Đã đặt cọc/giữ) | `ON_SALE`, `SOLD` |
+| `SOLD` (Đã bán, chờ đối soát) | `PAID_OUT` |
+| `PAID_OUT`, `RETURNED` | — (trạng thái cuối) |
+
+"Còn hàng" = `ON_SALE`; `RESERVED` = đang giữ cho khách. Lỗi chuyển sai → `400 INVALID_STATUS_TRANSITION`.
+
+**Model `ConsignmentRacket`** (chỉ lưu các trường cần thiết, không có cân nặng/cỡ cán/tình trạng/hạn ký gửi)
+`code` (tự sinh `VT2H-0001`, duy nhất), `name` (tên sản phẩm), `brand` (thương hiệu), `price` (VND, >0), `ownerName`, `ownerPhone`, `note`, `status`, `reservedFor` {`name`,`phone`,`deposit`}, `soldAt`, `paidOutAt`, `history[]` {`from`,`to`,`at`,`by`,`byName`,`note`}, `createdBy`, `createdByName`, `createdAt`, `updatedAt`.
+
+**Endpoints** (prefix `/api/v1`, cần đăng nhập, response `{ data, meta }`)
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET | `/consignment-rackets` | Query: `status`, `search` (mã/tên/thương hiệu/chủ/SĐT), `minPrice`, `maxPrice`, `page`, `pageSize`. `meta`: `totalRackets`, `pendingCount`, `onSaleCount`, `reservedCount`, `soldCount`, `paidOutCount`, `returnedCount`, `onSaleValue` |
+| GET | `/consignment-rackets/:id` | Chi tiết + lịch sử |
+| POST | `/consignment-rackets` | Body: `name`*, `brand`*, `price`*, `ownerName`*, `ownerPhone`*, `note`, `status` (`PENDING` mặc định hoặc `ON_SALE`). 201 |
+| PATCH | `/consignment-rackets/:id` | Sửa thông tin/giá (không sửa khi `SOLD`/`PAID_OUT`/`RETURNED`). Ghi `price` đổi vào `history` |
+| PATCH | `/consignment-rackets/:id/status` | Body: `status`*, `note`, `reservedFor` (bắt buộc `name`+`phone` khi `RESERVED`) |
+| DELETE | `/consignment-rackets/:id` | Chỉ khi `PENDING` |
+
+Lỗi: `400 VALIDATION_ERROR`, `400 INVALID_STATUS_TRANSITION`, `400 RACKET_LOCKED`, `403 FORBIDDEN`, `404 RACKET_NOT_FOUND`.
+

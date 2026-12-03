@@ -2,6 +2,7 @@ import {
   attendanceRepo,
   holidayRepo,
   leaveRequestRepo,
+  personalNoteRepo,
   shiftAssignmentRepo,
   staffRepo,
 } from "../../repositories";
@@ -31,6 +32,7 @@ export async function buildTimesheet(params: {
   year: number;
   departmentFilter?: string | null;
   staffIdFilter?: string | null;
+  includeLocked?: boolean;
 }) {
     const { month, year } = params;
     const departmentFilter = params.departmentFilter || null;
@@ -60,17 +62,17 @@ export async function buildTimesheet(params: {
         day: i + 1,
         weekday: d.getDay(),
         isToday: date === todayStr,
-        holiday: h ? { name: h.name, isOfficialDayOff: h.isOfficialDayOff !== false } : null,
+        holiday: h
+          ? {
+              name: h.name,
+              isOfficialDayOff: h.type !== 'REMINDER' && h.isOfficialDayOff !== false,
+              type: (h.type as 'OFFICIAL' | 'EVENT' | 'REMINDER') || (h.isOfficialDayOff === false ? 'EVENT' : 'OFFICIAL'),
+              note: h.note || '',
+              reminder: h.reminder || null,
+            }
+          : null,
       };
     });
-
-    const staffList = allStaff
-      .filter((s: any) => s.role !== 'ADMIN' && s.role !== 'CEO')
-      .filter((s: any) => !params.staffIdFilter || String(s._id) === String(params.staffIdFilter))
-      .filter((s: any) => {
-        const dept = s.department || (s.role === 'SALES' ? 'SALES' : 'OFFICE');
-        return !departmentFilter || dept === departmentFilter;
-      });
 
     // Index dữ liệu theo nhân viên
     const attByStaff = new Map<string, Map<string, any>>();
@@ -121,6 +123,36 @@ export async function buildTimesheet(params: {
       assignByStaff.get(key)!.set(sa.date, sa);
     }
 
+    const hasMonthActivity = (sid: string): boolean => {
+      if ((attByStaff.get(sid)?.size || 0) > 0) return true;
+      if ((allLeavesByStaff.get(sid)?.size || 0) > 0) return true;
+      const assignsMap = assignByStaff.get(sid);
+      if (assignsMap) {
+        for (const sa of assignsMap.values()) {
+          if (sa.shiftCode && sa.shiftCode !== 'OFF') return true;
+        }
+      }
+      return false;
+    };
+
+    const staffList = allStaff
+      .filter((s: any) => s.role !== 'ADMIN' && s.role !== 'CEO')
+      .filter((s: any) => !params.staffIdFilter || String(s._id) === String(params.staffIdFilter))
+      .filter((s: any) => {
+        const dept = s.department || (s.role === 'SALES' ? 'SALES' : 'OFFICE');
+        return !departmentFilter || dept === departmentFilter;
+      })
+      .filter((s: any) => {
+        if (params.staffIdFilter || params.includeLocked) return true;
+        if (s.status !== 'LOCKED') return true;
+        // Khóa trong tháng đang xem (hoặc sau đó) thì vẫn hiện để HR chốt công
+        const rawLocked = s.lockedAt || s.updatedAt;
+        if (rawLocked && toDateStr(new Date(rawLocked)).slice(0, 7) >= `${year}-${pad(month)}`) {
+          return true;
+        }
+        return hasMonthActivity(String(s._id));
+      });
+
     let workingNow = 0;
     let checkedInToday = 0;
     let lateToday = 0;
@@ -143,6 +175,13 @@ export async function buildTimesheet(params: {
           ? rawStartDate.slice(0, 10)
           : toDateStr(new Date(rawStartDate))
         : '1970-01-01';
+      const isLocked = staff.status === 'LOCKED';
+      const rawLockedDate = isLocked ? staff.lockedAt || staff.updatedAt : null;
+      const lockedDateStr = isLocked
+        ? rawLockedDate
+          ? toDateStr(new Date(rawLockedDate))
+          : '1970-01-01'
+        : null;
 
       const summary = {
         standardDays: 0,
@@ -242,10 +281,11 @@ export async function buildTimesheet(params: {
           countsInStandard = false;
         }
         const isBeforeJoin = date < joinedStr;
+        const isAfterLock = Boolean(lockedDateStr && date > lockedDateStr);
         // Công chuẩn tháng = ngày làm theo lịch 6 ngày/tuần + ngày lễ chính thức hưởng lương (VP)
         if (countsInStandard || isPaidHoliday) summary.standardDays += 1;
         // Công lễ hưởng lương (Khối Văn phòng): cộng ngay +1 công cho mọi ngày lễ chính thức rơi vào T2-T7 trong tháng
-        if (isPaidHoliday && !isBeforeJoin) summary.holidayPaidDays += 1;
+        if (isPaidHoliday && !isBeforeJoin && !isAfterLock) summary.holidayPaidDays += 1;
 
         if (att) {
           const isOpen = !att.checkOutTime;
@@ -361,7 +401,7 @@ export async function buildTimesheet(params: {
 
         // Không có bản ghi chấm công
         let code: string;
-        if (isBeforeJoin) code = 'DAY_OFF';
+        if (isBeforeJoin || isAfterLock) code = 'DAY_OFF';
         else if (isOfficeHolidayOff) code = 'HOLIDAY';
         else if (
           approvedTypes.has('PAID_LEAVE') &&
@@ -389,6 +429,8 @@ export async function buildTimesheet(params: {
         }
         if (
           date === todayStr &&
+          !isLocked &&
+          !isAfterLock &&
           isScheduledWorkday &&
           !(leave && leave.type === 'OFF') &&
           !approvedTypes.has('PAID_LEAVE')
@@ -398,7 +440,7 @@ export async function buildTimesheet(params: {
 
         cells[date] = {
           code,
-          isPaidHoliday: isPaidHoliday && !isBeforeJoin,
+          isPaidHoliday: isPaidHoliday && !isBeforeJoin && !isAfterLock,
           shiftCode: assign && assign.shiftCode !== 'OFF' ? assign.shiftCode : null,
           leaveRequests,
           note: leave ? leave.reason || '' : '',
@@ -428,6 +470,8 @@ export async function buildTimesheet(params: {
         staffName: staff.fullName,
         department,
         role: staff.role,
+        staffStatus: staff.status || 'ACTIVE',
+        lockedAt: staff.lockedAt ? new Date(staff.lockedAt).toISOString() : null,
         contractType,
         standardHours,
         cells,
@@ -488,7 +532,8 @@ export async function getTimesheetReport(user: any, query: any) {
     query?.department === 'OFFICE' || query?.department === 'SALES'
       ? String(query.department)
       : null;
-  return buildTimesheet({ month, year, departmentFilter });
+  const includeLocked = query?.includeLocked === 'true' || query?.includeLocked === true;
+  return buildTimesheet({ month, year, departmentFilter, includeLocked });
 }
 
 export async function getMyAttendanceCalendar(user: any, query: any) {
@@ -501,8 +546,18 @@ export async function getMyAttendanceCalendar(user: any, query: any) {
     );
   }
   const { month, year } = parseMonthYear(query);
-  const data = await buildTimesheet({ month, year, staffIdFilter: String(user.userId) });
+  const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`;
+  const [data, personalNotes] = await Promise.all([
+    buildTimesheet({ month, year, staffIdFilter: String(user.userId) }),
+    // Chỉ lấy ghi chú của THÁNG đang xem (khớp index { staffId, date })
+    personalNoteRepo.find({ staffId: user.userId, date: { $regex: `^${monthPrefix}` } }),
+  ]);
   const row = data.rows[0] || null;
+  if (row?.cells) {
+    for (const n of personalNotes as any[]) {
+      if (row.cells[n.date]) row.cells[n.date].personalNote = n.note || '';
+    }
+  }
   const effectiveDepartment = row?.department || (user.role === 'SALES' ? 'SALES' : 'OFFICE');
   return {
     month: data.month,
@@ -520,5 +575,39 @@ export async function getMyAttendanceCalendar(user: any, query: any) {
       holidayWorkPayMultiplier: 4,
     },
   };
+}
+
+export async function upsertMyCalendarNote(user: any, body: { date?: unknown; note?: unknown }) {
+  if (!user) throw new ApiError(401, 'UNAUTHORIZED', 'Vui lòng đăng nhập');
+  if (user.role === 'ADMIN' || user.role === 'CEO') {
+    throw new ApiError(
+      400,
+      'ADMIN_NO_ATTENDANCE',
+      'Tài khoản Quản trị viên (ADMIN/CEO) không có lịch công cá nhân'
+    );
+  }
+  const date = String(body?.date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Ngày không hợp lệ (định dạng YYYY-MM-DD)');
+  }
+  const note = String(body?.note ?? '').trim();
+  if (note.length > 1000) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Ghi chú cá nhân tối đa 1000 ký tự');
+  }
+
+  const existing = await personalNoteRepo.findOne({ staffId: user.userId, date });
+  if (!note) {
+    if (existing) {
+      await personalNoteRepo.deleteById(existing._id);
+    }
+    return { date, note: '' };
+  }
+
+  if (existing) {
+    await personalNoteRepo.updateById(existing._id, { note });
+  } else {
+    await personalNoteRepo.create({ staffId: user.userId, date, note });
+  }
+  return { date, note };
 }
 

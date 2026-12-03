@@ -46,6 +46,7 @@ export const API_ENDPOINTS = {
     CHECK_IN: "/attendance/check-in",
     CHECK_OUT: "/attendance/check-out",
     MY_CALENDAR: "/attendance/my-calendar",
+    MY_CALENDAR_NOTE: "/attendance/my-calendar/note",
   },
 
   LEAVE_REQUESTS: {
@@ -61,5 +62,11 @@ export const API_ENDPOINTS = {
     HANDOVER: "/shifts/handover",
     handoverConfirm: (id: string) => `/shifts/handover/${id}/confirm`,
     HANDOVER_DAILY_CHECK: "/shifts/handover/daily-check",
+  },
+
+  CONSIGNMENT: {
+    RACKETS: "/consignment-rackets",
+    racketById: (id: string) => `/consignment-rackets/${id}`,
+    racketStatus: (id: string) => `/consignment-rackets/${id}/status`,
   },
 } as const;

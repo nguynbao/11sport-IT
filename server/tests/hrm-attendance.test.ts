@@ -431,6 +431,183 @@ describe('HRM, Attendance, WFH & Shift Handover API Tests (v4.0)', () => {
       .set('Authorization', `Bearer ${hrToken}`);
     expect(delHol.status).toBe(200);
     expect(delHol.body.data.success).toBe(true);
+
+    // HR thêm mục Nhắc nhở (REMINDER): ngày thường truyền xuống nhân sự, không tính nghỉ lễ chính thức
+    const createRem = await request(app)
+      .post('/api/v1/holidays')
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({
+        date: '2026-06-15',
+        name: 'Nhắc kiểm kê kho',
+        note: 'Toàn bộ nhân sự kiểm kê sau 17h',
+        type: 'REMINDER',
+        isOfficialDayOff: true, // cố tình gửi true để kiểm tra server luôn ép về false cho REMINDER
+      });
+    expect(createRem.status).toBe(201);
+    expect(createRem.body.data.type).toBe('REMINDER');
+    expect(createRem.body.data.isOfficialDayOff).toBe(false);
+
+    const listRem = await request(app).get('/api/v1/holidays?year=2026');
+    expect(listRem.status).toBe(200);
+    const remItem = listRem.body.data.find((h: any) => h.date === '2026-06-15');
+    expect(remItem?.type).toBe('REMINDER');
+    expect(remItem?.isOfficialDayOff).toBe(false);
+
+    // HR sửa nội dung nhắc nhở đã tạo
+    const updRem = await request(app)
+      .put(`/api/v1/holidays/${createRem.body.data._id}`)
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({
+        date: '2026-06-15',
+        name: 'Nhắc kiểm kê kho (đã cập nhật)',
+        note: 'Kiểm kê sau 18h',
+        type: 'REMINDER',
+      });
+    expect(updRem.status).toBe(200);
+    expect(updRem.body.data.name).toBe('Nhắc kiểm kê kho (đã cập nhật)');
+    expect(updRem.body.data.note).toBe('Kiểm kê sau 18h');
+    expect(updRem.body.data.isOfficialDayOff).toBe(false);
+
+    const delRem = await request(app)
+      .delete(`/api/v1/holidays/${createRem.body.data._id}`)
+      .set('Authorization', `Bearer ${hrToken}`);
+    expect(delRem.status).toBe(200);
+
+    // --- Sửa ngày lễ mặc định VN (id dạng vn-YYYY-MM-DD) ---
+    const listOf = async () =>
+      (await request(app).get('/api/v1/holidays?year=2026')).body.data as any[];
+
+    // (a) Đổi loại giữ nguyên tên: loại HR chọn phải được giữ (không bị ghi đè bởi loại VN gốc)
+    const base = (await listOf()).find((h) => h.date === '2026-03-08');
+    expect(base?.type).toBe('EVENT');
+    const chgType = await request(app)
+      .put('/api/v1/holidays/vn-2026-03-08')
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({ date: '2026-03-08', name: base.name, type: 'OFFICIAL' });
+    expect(chgType.status).toBe(200);
+    const after = (await listOf()).find((h) => h.date === '2026-03-08');
+    expect(after?.type).toBe('OFFICIAL');
+    expect(after?.isOfficialDayOff).toBe(true);
+
+    // (b) Dời ngày sang ngày trống: ngày lễ VN gốc phải biến mất, chỉ còn ngày mới
+    const moveVn = await request(app)
+      .put('/api/v1/holidays/vn-2026-06-01')
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({ date: '2026-06-02', name: 'Ngày Quốc Tế Thiếu Nhi', type: 'EVENT' });
+    expect(moveVn.status).toBe(200);
+    const afterMove = await listOf();
+    expect(afterMove.some((h) => h.date === '2026-06-01')).toBe(false);
+    expect(afterMove.some((h) => h.date === '2026-06-02')).toBe(true);
+
+    // (c) Dời sang ngày đã có mục khác: từ chối, không ghi đè
+    const moveOccupied = await request(app)
+      .put('/api/v1/holidays/vn-2026-10-20')
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({ date: '2026-06-02', name: 'Ngày Phụ Nữ Việt Nam 20/10', type: 'EVENT' });
+    expect(moveOccupied.status).toBe(400);
+    expect(moveOccupied.body.code).toBe('DUPLICATE_HOLIDAY');
+    const stillThere = (await listOf()).find((h) => h.date === '2026-06-02');
+    expect(stillThere?.name).toBe('Ngày Quốc Tế Thiếu Nhi');
+  });
+
+  it('5b. Nhắc nhở là phần con của ngày lễ / sự kiện; ngày trống vẫn thêm được nhắc nhở đứng riêng', async () => {
+    const auth = { Authorization: `Bearer ${hrToken}` };
+    const listOf = async () =>
+      (await request(app).get('/api/v1/holidays?year=2026')).body.data as any[];
+    const post = (body: any) => request(app).post('/api/v1/holidays').set(auth).send(body);
+
+    // 1. Thêm nhắc nhở vào ngày lễ VN mặc định (30/4, chưa lưu DB): GẮN làm nhắc nhở con, KHÔNG thay thế lễ
+    const attach = await post({
+      date: '2026-04-30',
+      name: 'Nhắc treo cờ',
+      note: 'Treo cờ trước cửa hàng',
+      type: 'REMINDER',
+    });
+    expect(attach.status).toBe(201);
+    expect(attach.body.data.type).toBe('OFFICIAL');
+    expect(attach.body.data.isOfficialDayOff).toBe(true);
+    expect(attach.body.data.reminder).toEqual({ title: 'Nhắc treo cờ', note: 'Treo cờ trước cửa hàng' });
+
+    const lễ = (await listOf()).find((h) => h.date === '2026-04-30');
+    expect(lễ.name).toBe('Ngày Giải Phóng Miền Nam');
+    expect(lễ.type).toBe('OFFICIAL');
+    expect(lễ.isOfficialDayOff).toBe(true);
+    expect(lễ.reminder?.title).toBe('Nhắc treo cờ');
+
+    // 2. Ngày đã có nhắc nhở con: thêm nữa bị từ chối
+    const dupReminder = await post({ date: '2026-04-30', name: 'Nhắc khác', type: 'REMINDER' });
+    expect(dupReminder.status).toBe(400);
+    expect(dupReminder.body.code).toBe('DUPLICATE_REMINDER');
+
+    // 3. Bảng công trả kèm nhắc nhở con nhưng ngày vẫn là lễ chính thức (không đổi công/lương)
+    const ts = await request(app).get('/api/v1/attendance/timesheet?month=4&year=2026').set(auth);
+    expect(ts.status).toBe(200);
+    const tsDay = ts.body.data.days.find((d: any) => d.date === '2026-04-30');
+    expect(tsDay.holiday.isOfficialDayOff).toBe(true);
+    expect(tsDay.holiday.reminder.title).toBe('Nhắc treo cờ');
+
+    // 4. Sửa nhắc nhở con qua PUT (không đụng tới lễ)
+    const holidayId = attach.body.data._id;
+    const edit = await request(app)
+      .put(`/api/v1/holidays/${holidayId}`)
+      .set(auth)
+      .send({ name: lễ.name, type: 'OFFICIAL', reminder: { title: 'Nhắc mới', note: 'Nội dung mới' } });
+    expect(edit.status).toBe(200);
+    expect(edit.body.data.reminder).toEqual({ title: 'Nhắc mới', note: 'Nội dung mới' });
+    expect(edit.body.data.type).toBe('OFFICIAL');
+
+    // 5. Không cho đổi lễ thành nhắc nhở (tránh mất ngày lễ)
+    const toReminder = await request(app)
+      .put(`/api/v1/holidays/${holidayId}`)
+      .set(auth)
+      .send({ name: lễ.name, type: 'REMINDER' });
+    expect(toReminder.status).toBe(400);
+
+    // 6. Xóa lễ đang có nhắc nhở con: nhắc nhở được giữ lại thành nhắc nhở đứng riêng
+    const del = await request(app).delete(`/api/v1/holidays/${holidayId}`).set(auth);
+    expect(del.status).toBe(200);
+    const standalone = (await listOf()).find((h) => h.date === '2026-04-30');
+    expect(standalone.type).toBe('REMINDER');
+    expect(standalone.name).toBe('Nhắc mới');
+    expect(standalone.isOfficialDayOff).toBe(false);
+    expect(standalone.reminder).toBeNull();
+
+    // 7. Thêm lễ lên ngày đang có nhắc nhở đứng riêng: nhắc nhở được giữ làm nhắc nhở con
+    const addLe = await post({ date: '2026-04-30', name: 'Ngày Giải Phóng Miền Nam', type: 'OFFICIAL' });
+    expect(addLe.status).toBe(201);
+    expect(addLe.body.data.type).toBe('OFFICIAL');
+    expect(addLe.body.data.reminder).toEqual({ title: 'Nhắc mới', note: 'Nội dung mới' });
+
+    // 8. Xóa riêng nhắc nhở con bằng reminder: null (lễ giữ nguyên)
+    const clear = await request(app)
+      .put(`/api/v1/holidays/${addLe.body.data._id}`)
+      .set(auth)
+      .send({ name: 'Ngày Giải Phóng Miền Nam', type: 'OFFICIAL', reminder: null });
+    expect(clear.status).toBe(200);
+    expect(clear.body.data.reminder).toBeNull();
+    expect(clear.body.data.type).toBe('OFFICIAL');
+
+    // 9. Ngày trống: vẫn thêm được nhắc nhở đứng riêng
+    const solo = await post({ date: '2026-08-12', name: 'Họp nhân sự', type: 'REMINDER' });
+    expect(solo.status).toBe(201);
+    expect(solo.body.data.type).toBe('REMINDER');
+    expect(solo.body.data.isOfficialDayOff).toBe(false);
+    expect((await listOf()).find((h) => h.date === '2026-08-12')?.reminder).toBeNull();
+
+    // 10. Đổi tên ngày lễ VN rồi dời ngày: ngày VN gốc phải được ẩn dù tên đã khác tên mặc định
+    const renamed = await request(app)
+      .put('/api/v1/holidays/vn-2026-11-20')
+      .set(auth)
+      .send({ date: '2026-11-20', name: 'Ngày Nhà Giáo (HR đổi tên)', type: 'EVENT' });
+    expect(renamed.status).toBe(200);
+    const movedRenamed = await request(app)
+      .put(`/api/v1/holidays/${renamed.body.data._id}`)
+      .set(auth)
+      .send({ date: '2026-11-21', name: 'Ngày Nhà Giáo (HR đổi tên)', type: 'EVENT' });
+    expect(movedRenamed.status).toBe(200);
+    const afterRenameMove = await listOf();
+    expect(afterRenameMove.some((h) => h.date === '2026-11-20')).toBe(false);
+    expect(afterRenameMove.find((h) => h.date === '2026-11-21')?.name).toBe('Ngày Nhà Giáo (HR đổi tên)');
   });
 
   it('6. Cấu hình IP Wi-Fi chấm công (cả 2 cơ sở): HR, Admin, CEO được quyền cấu hình; chặn role khác; và đối chiếu check-in theo IP DB', async () => {

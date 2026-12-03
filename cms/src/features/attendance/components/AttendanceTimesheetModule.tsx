@@ -41,6 +41,8 @@ export default function AttendanceTimesheetModule() {
     setSearch,
     issueFilter,
     setIssueFilter,
+    includeLocked,
+    setIncludeLocked,
     view,
     setView,
     data,
@@ -243,6 +245,20 @@ export default function AttendanceTimesheetModule() {
           >
             <AlertTriangle className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />
             Chỉ NV có vi phạm
+          </button>
+
+          {/* Hiện nhân viên đã khóa */}
+          <button
+            type="button"
+            onClick={() => setIncludeLocked((v) => !v)}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${includeLocked
+              ? "bg-slate-800 border-slate-800 text-white"
+              : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            title="Hiển thị cả tài khoản đã bị khóa không có phát sinh công trong tháng"
+          >
+            <UserX className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />
+            Hiện NV đã khóa
           </button>
 
           <div className="relative">

@@ -123,7 +123,7 @@ export function calcReturnLocal(
 
   let calcRefundedCardFee = 0;
   const orderCardFee = Math.max(0, Math.round(Number(selectedOrder.cardFee) || 0));
-  if (orderCardFee > 0 && calcReturnSubtotal > 0) {
+  if (mode !== "EXCHANGE" && orderCardFee > 0 && calcReturnSubtotal > 0) {
     const orderReturns: ReturnReceipt[] = Array.isArray((selectedOrder as any).returns)
       ? (selectedOrder as any).returns
       : recentReturns.filter(

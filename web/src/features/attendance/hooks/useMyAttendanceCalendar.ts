@@ -105,10 +105,32 @@ export function useMyAttendanceCalendar({
     setYear(now.getFullYear());
   };
 
+  const updatePersonalNoteLocal = useCallback((date: string, note: string) => {
+    setData((prev) => {
+      if (!prev?.row?.cells?.[date]) return prev;
+      return {
+        ...prev,
+        row: {
+          ...prev.row,
+          cells: {
+            ...prev.row.cells,
+            [date]: { ...prev.row.cells[date], personalNote: note },
+          },
+        },
+      };
+    });
+    setSelected((prev) =>
+      prev && prev.day.date === date
+        ? { ...prev, cell: { ...prev.cell, personalNote: note } }
+        : prev
+    );
+  }, []);
+
   return {
     month, year, data, loading, error, selected, setSelected, toast, notify,
     leaveModal, setLeaveModal, leaveReloadKey, showShiftRegModal, setShowShiftRegModal,
     myShiftSchedule, justSawConfirmedSchedule, isSalesStaff, afterLeaveChange,
+    updatePersonalNoteLocal,
     loadShiftSchedule, load, goPrev, goNext, goThisMonth, isThisMonth, grid,
   };
 }

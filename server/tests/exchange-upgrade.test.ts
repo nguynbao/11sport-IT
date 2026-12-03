@@ -193,4 +193,125 @@ describe('Exchange Upgrade-Only Rule (Listed Price + CEO/ADMIN Exception)', () =
       });
     expect(res.status).toBe(201);
   });
+
+  it('uses actual sold value of returned item (ignoring listed price) and exchange net/listed price', async () => {
+    // Đơn cũ mua SP niêm yết 1.500.000 nhưng giảm giá còn bán thực tế 900.000
+    const discountedOrderRes = await request(app)
+      .post('/api/v1/orders')
+      .set('x-user-id', salesUserId)
+      .send({
+        customerName: 'Khách Giảm Giá',
+        customerPhone: '0903333333',
+        paymentMethod: 'CASH',
+        items: [
+          {
+            productId: highProdId,
+            quantity: 1,
+            discountType: 'AMOUNT',
+            discountValue: 600000,
+          },
+        ],
+      });
+    expect(discountedOrderRes.status).toBe(201);
+    const discountedOrderId = discountedOrderRes.body.data._id;
+
+    // 1. Đổi sang SP giá niêm yết 1.000.000 (không giảm giá) -> 1.000.000 >= 900.000 => HỢP LỆ cho SALES
+    const calcOk = await request(app)
+      .post('/api/v1/returns/calculate')
+      .set('x-user-id', salesUserId)
+      .send({
+        orderId: discountedOrderId,
+        type: 'EXCHANGE',
+        returnItems: [{ lineIndex: 0, productId: highProdId, quantity: 1, condition: 'GOOD' }],
+        exchangeItems: [{ productId: midProdId, quantity: 1 }],
+      });
+    expect(calcOk.status).toBe(200);
+    expect(calcOk.body.data.returnListedTotal).toBe(900000);
+    expect(calcOk.body.data.exchangeListedTotal).toBe(1000000);
+    expect(calcOk.body.data.listedShortfall).toBe(0);
+    expect(calcOk.body.data.isDowngrade).toBe(false);
+
+    // 2. Đổi sang SP giá niêm yết 1.000.000 nhưng nhập giảm giá 200.000 (còn 800.000 < 900.000) => BỊ CHẶN với SALES
+    const calcBlocked = await request(app)
+      .post('/api/v1/returns/calculate')
+      .set('x-user-id', salesUserId)
+      .send({
+        orderId: discountedOrderId,
+        type: 'EXCHANGE',
+        returnItems: [{ lineIndex: 0, productId: highProdId, quantity: 1, condition: 'GOOD' }],
+        exchangeItems: [
+          {
+            productId: midProdId,
+            quantity: 1,
+            discountType: 'AMOUNT',
+            discountValue: 200000,
+          },
+        ],
+      });
+    expect(calcBlocked.status).toBe(200);
+    expect(calcBlocked.body.data.returnListedTotal).toBe(900000);
+    expect(calcBlocked.body.data.exchangeListedTotal).toBe(800000);
+    expect(calcBlocked.body.data.listedShortfall).toBe(100000);
+    expect(calcBlocked.body.data.isDowngrade).toBe(true);
+
+    // Thực hiện tạo phiếu đổi hợp lệ (1.000.000 >= 900.000)
+    const createOk = await request(app)
+      .post('/api/v1/returns')
+      .set('x-user-id', salesUserId)
+      .send({
+        orderId: discountedOrderId,
+        type: 'EXCHANGE',
+        returnItems: [{ lineIndex: 0, productId: highProdId, quantity: 1, condition: 'GOOD' }],
+        exchangeItems: [{ productId: midProdId, quantity: 1 }],
+      });
+    expect(createOk.status).toBe(201);
+  });
+
+  it('does NOT refund cardFee on EXCHANGE, and ONLY refunds cardFee on RETURN', async () => {
+    const cardOrdRes = await request(app)
+      .post('/api/v1/orders')
+      .set('x-user-id', salesUserId)
+      .send({
+        customerName: 'Khách Thẻ Đổi Trả',
+        customerPhone: '0904444444',
+        paymentMethod: 'CARD',
+        hasCardFee: true,
+        cardFeePercent: 4,
+        items: [{ productId: midProdId, quantity: 1 }], // 1.000.000 + 40.000 cardFee
+      });
+    expect(cardOrdRes.status).toBe(201);
+    expect(cardOrdRes.body.data.cardFee).toBe(40000);
+    const cardOrderId = cardOrdRes.body.data._id;
+
+    // 1. Đổi hàng (EXCHANGE): KHÔNG hoàn phí thẻ 40.000
+    const calcEx = await request(app)
+      .post('/api/v1/returns/calculate')
+      .set('x-user-id', salesUserId)
+      .send({
+        orderId: cardOrderId,
+        type: 'EXCHANGE',
+        returnItems: [{ lineIndex: 0, productId: midProdId, quantity: 1, condition: 'GOOD' }],
+        exchangeItems: [{ productId: highProdId, quantity: 1 }], // 1.500.000
+      });
+    expect(calcEx.status).toBe(200);
+    expect(calcEx.body.data.returnSubtotal).toBe(1000000);
+    expect(calcEx.body.data.refundedCardFee).toBe(0);
+    expect(calcEx.body.data.returnTotal).toBe(1000000);
+    expect(calcEx.body.data.netDifference).toBe(500000);
+
+    // 2. Trả hàng (RETURN bởi ADMIN): CÓ hoàn phí thẻ 40.000
+    const calcRet = await request(app)
+      .post('/api/v1/returns/calculate')
+      .set('x-user-id', 'admin')
+      .send({
+        orderId: cardOrderId,
+        type: 'RETURN',
+        returnItems: [{ lineIndex: 0, productId: midProdId, quantity: 1, condition: 'GOOD' }],
+        exchangeItems: [],
+      });
+    expect(calcRet.status).toBe(200);
+    expect(calcRet.body.data.returnSubtotal).toBe(1000000);
+    expect(calcRet.body.data.refundedCardFee).toBe(40000);
+    expect(calcRet.body.data.returnTotal).toBe(1040000);
+  });
 });

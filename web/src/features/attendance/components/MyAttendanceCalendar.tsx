@@ -24,6 +24,7 @@ export default function MyAttendanceCalendar({ currentUser, onBack, onScheduleSe
     month, year, data, loading, error, selected, setSelected, toast, notify,
     leaveModal, setLeaveModal, leaveReloadKey, showShiftRegModal, setShowShiftRegModal,
     myShiftSchedule, justSawConfirmedSchedule, isSalesStaff, afterLeaveChange,
+    updatePersonalNoteLocal,
     loadShiftSchedule, load, goPrev, goNext, goThisMonth, isThisMonth, grid,
   } = useMyAttendanceCalendar({ currentUser, onScheduleSeen });
 
@@ -171,6 +172,10 @@ export default function MyAttendanceCalendar({ currentUser, onBack, onScheduleSe
               fromDate,
               sourceLeaveId,
             });
+          }}
+          onNoteSaved={(date, note) => {
+            updatePersonalNoteLocal(date, note);
+            notify(note ? "Đã lưu ghi chú cá nhân" : "Đã xóa ghi chú cá nhân");
           }}
           onSubmitted={(msg) => {
             setSelected(null);

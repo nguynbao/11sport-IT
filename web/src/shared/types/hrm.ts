@@ -246,6 +246,7 @@ export interface MyCalendarCell {
   adjustedByName?: string;
   adjustReason?: string;
   note?: string;
+  personalNote?: string;
 }
 
 export interface MyCalendarSummary {
@@ -284,7 +285,13 @@ export interface MyCalendarDay {
   day: number;
   weekday: number;
   isToday: boolean;
-  holiday: { name: string; isOfficialDayOff: boolean } | null;
+  holiday: {
+    name: string;
+    isOfficialDayOff: boolean;
+    type?: "OFFICIAL" | "EVENT" | "REMINDER";
+    note?: string;
+    reminder?: { title: string; note: string } | null;
+  } | null;
 }
 
 export interface MyCalendarData {

@@ -7,6 +7,7 @@ import {
   formatProductWithVariant,
   getFloorStocks,
   getVariantFloorStocks,
+  nextSequentialRefCode,
   normalizeFloor,
 } from './warehouseFloor.rules';
 
@@ -256,8 +257,11 @@ export async function executeUnpackSetToRetail(params: UnpackSetParams): Promise
   // 3. Ghi 2 bút toán Sổ kho (StockMovement)
   let referenceCode = explicitRefCode || '';
   if (!referenceCode) {
-    const adjCount = await stockMovementRepo.countDocuments({ type: 'ADJUSTMENT' });
-    referenceCode = `TB-${String(adjCount + 1).padStart(4, '0')}`;
+    const existingAdjustments = await stockMovementRepo.find({ type: 'ADJUSTMENT' });
+    referenceCode = nextSequentialRefCode(
+      'TB',
+      existingAdjustments.map((m: any) => m.referenceCode)
+    );
   }
 
   const cleanReason = reason && String(reason).trim() ? String(reason).trim() : 'Tách sản phẩm bộ sang lẻ';

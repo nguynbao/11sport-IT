@@ -563,6 +563,27 @@ export default function MyAttendanceCalendar({
               sourceLeaveId,
             });
           }}
+          onNoteSaved={(date, note) => {
+            setData((prev) => {
+              if (!prev?.row?.cells?.[date]) return prev;
+              return {
+                ...prev,
+                row: {
+                  ...prev.row,
+                  cells: {
+                    ...prev.row.cells,
+                    [date]: { ...prev.row.cells[date], personalNote: note },
+                  },
+                },
+              };
+            });
+            setSelected((prev) =>
+              prev && prev.day.date === date
+                ? { ...prev, cell: { ...prev.cell, personalNote: note } }
+                : prev
+            );
+            notify(note ? "Đã lưu ghi chú cá nhân" : "Đã xóa ghi chú cá nhân");
+          }}
           onSubmitted={(msg) => {
             setSelected(null);
             afterLeaveChange(msg);

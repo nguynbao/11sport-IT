@@ -1,10 +1,20 @@
 import type { ContractType, Department, StaffUser, UserRole } from "./staff";
 
+export type HolidayType = "OFFICIAL" | "EVENT" | "REMINDER";
+
+/** Nhắc nhở CON gắn vào ngày lễ / sự kiện */
+export interface HolidayReminder {
+  title: string;
+  note: string;
+}
+
 export interface Holiday {
   _id: string;
   date: string;
   name: string;
   note?: string;
+  type?: HolidayType;
+  reminder?: HolidayReminder | null;
   isSystemVn?: boolean;
   isOfficialDayOff?: boolean;
   lunarDate?: string;
@@ -218,6 +228,8 @@ export interface TimesheetRow {
   staffName: string;
   department: Department;
   role: UserRole;
+  staffStatus?: "ACTIVE" | "LOCKED";
+  lockedAt?: string | null;
   contractType?: ContractType;
   standardHours: number;
   cells: Record<string, TimesheetCell>;
@@ -229,7 +241,13 @@ export interface TimesheetDay {
   day: number;
   weekday: number;
   isToday: boolean;
-  holiday: { name: string; isOfficialDayOff: boolean } | null;
+  holiday: {
+    name: string;
+    isOfficialDayOff: boolean;
+    type?: HolidayType;
+    note?: string;
+    reminder?: HolidayReminder | null;
+  } | null;
 }
 
 export interface TimesheetMonthMeta {
@@ -400,6 +418,7 @@ export interface MyCalendarCell {
   lateApproved?: boolean;
   leaveRequests?: MyCalendarLeave[];
   note?: string;
+  personalNote?: string;
 }
 
 export type MyCalendarSummary = TimesheetSummary;

@@ -172,7 +172,7 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
   it('1. Trả riêng biến thể thứ 2 (Selkirk SLK - Era Power Widebody Volt) với payload có lineIndex + color -> cộng đúng biến thể & đúng dòng', async () => {
     const res = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: hd0162OrderId,
         type: 'EXCHANGE',
@@ -194,7 +194,7 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     // BR-01: Phân bổ giảm giá bill 320.000 trên tổng 17.720.000 cho dòng Selkirk 3.000.000
     const selkirkBillShare = Math.round((3000000 / 17720000) * 320000); // 54.176 VND
     const expectedFirstSubtotal = 3000000 - selkirkBillShare; // 2.945.824 VND
-    const expectedFirstFeeRefund = Math.round((expectedFirstSubtotal / 17400000) * 696000); // 117.833 VND
+    const expectedFirstFeeRefund = 0; // ĐỔI HÀNG không hoàn phí quẹt thẻ
     expect(res.status).toBe(201);
     expect(res.body.data.returnExchange.returnSubtotal).toBe(expectedFirstSubtotal);
     expect(res.body.data.returnExchange.refundedCardFee).toBe(expectedFirstFeeRefund);
@@ -219,7 +219,7 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     // Payload mô phỏng cả client cũ không gửi color/size/lineIndex cho nhiều dòng cùng productId
     const res = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderCode: 'HD-0162',
         type: 'EXCHANGE',
@@ -239,8 +239,8 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
 
     const selkirkBillShare = Math.round((3000000 / 17720000) * 320000); // 54.176 VND
     const expectedFirstSubtotal = 3000000 - selkirkBillShare; // 2.945.824 VND
-    const expectedFirstFeeRefund = Math.round((expectedFirstSubtotal / 17400000) * 696000); // 117.833 VND
-    const expectedRemainingFeeRefund = 696000 - expectedFirstFeeRefund; // 578.167 VND (Tổng 2 lần = đúng 696.000 VND!)
+    const expectedFirstFeeRefund = 0; // ĐỔI HÀNG không hoàn phí quẹt thẻ
+    const expectedRemainingFeeRefund = 0; // Cả 2 lần đều là ĐỔI HÀNG => không hoàn phí quẹt thẻ (696.000 VND)
     // Tổng tiền hàng thuần của đơn (S - B = 17.720.000 - 320.000 = 17.400.000) trừ lần trả đầu = 14.454.176 (khớp 100% AC-10!)
     const remainingItemsSubtotal = 17400000 - expectedFirstSubtotal;
 
@@ -289,7 +289,7 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
 
     const retRes = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: ordRes.body.data._id,
         type: 'EXCHANGE',
@@ -330,7 +330,7 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     // Chặn trả vượt số lượng của riêng biến thể Era Power Widebody Volt (mua 1 nhưng đòi trả 2)
     const exceedVariantRes = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: ordRes.body.data._id,
         type: 'EXCHANGE',
@@ -352,7 +352,7 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     // Đổi 1 cây Selkirk Volt (3.000.000) sang 1 cây SYPIK Triton 5 màu Hồng (4.500.000) -> thu thêm 1.500.000
     const exRes = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: ordRes.body.data._id,
         type: 'EXCHANGE',
@@ -382,7 +382,7 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     expect(exRes.body.data.order.status).toBe('PARTIALLY_RETURNED');
   });
 
-  it('5. Hoàn trả & Đổi hàng trên đơn quẹt thẻ tốn phí (1.8% / 4%) -> back lại đúng số phí thẻ cho khách hàng', async () => {
+  it('5. Đơn quẹt thẻ tốn phí (1.8% / 4%): TRẢ HÀNG hoàn đúng phí thẻ, ĐỔI HÀNG không hoàn phí thẻ', async () => {
     // 5a. Đơn quẹt thẻ tốn phí 4%: mua 1 cây SYPIK Hồng (4.500.000 + phí 4% = 180.000 => Tổng 4.680.000)
     const cardOrderRes = await request(app)
       .post('/api/v1/orders')
@@ -399,10 +399,10 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     expect(cardOrderRes.body.data.cardFee).toBe(180000);
     expect(cardOrderRes.body.data.totalAmount).toBe(4680000);
 
-    // Tính thử qua /returns/calculate
+    // Tính thử trả hàng thuần (RETURN) qua /returns/calculate -> hoàn đủ 180.000 phí thẻ
     const calcRes = await request(app)
       .post('/api/v1/returns/calculate')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: cardOrderRes.body.data._id,
         returnItems: [{ lineIndex: 0, productId: sypikProdId, color: 'Hồng', quantity: 1 }],
@@ -413,10 +413,24 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     expect(calcRes.body.data.returnTotal).toBe(4680000);
     expect(calcRes.body.data.refundAmount).toBe(4680000);
 
-    // Thực hiện đổi sang món phụ kiện 25.000đ -> khách nhận lại 4.680.000 - 25.000 (gồm đủ 180.000 phí thẻ)
+    // Tính thử ĐỔI HÀNG trên cùng đơn -> KHÔNG hoàn phí thẻ
+    const calcExchangeRes = await request(app)
+      .post('/api/v1/returns/calculate')
+      .set('x-user-id', 'admin')
+      .send({
+        orderId: cardOrderRes.body.data._id,
+        type: 'EXCHANGE',
+        returnItems: [{ lineIndex: 0, productId: sypikProdId, color: 'Hồng', quantity: 1 }],
+        exchangeItems: [{ productId: giftEdgeProdId, quantity: 1 }],
+      });
+    expect(calcExchangeRes.status).toBe(200);
+    expect(calcExchangeRes.body.data.refundedCardFee).toBe(0);
+    expect(calcExchangeRes.body.data.returnTotal).toBe(4500000);
+
+    // Thực hiện đổi sang món phụ kiện 25.000đ -> khách nhận lại 4.500.000 - 25.000 (đổi hàng không hoàn 180.000 phí thẻ)
     const retCardRes = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: cardOrderRes.body.data._id,
         type: 'EXCHANGE',
@@ -427,8 +441,8 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
         exchangeItems: [{ productId: giftEdgeProdId, quantity: 1 }],
       });
     expect(retCardRes.status).toBe(201);
-    expect(retCardRes.body.data.returnExchange.refundedCardFee).toBe(180000);
-    expect(retCardRes.body.data.returnExchange.refundAmount).toBe(4680000 - 25000);
+    expect(retCardRes.body.data.returnExchange.refundedCardFee).toBe(0);
+    expect(retCardRes.body.data.returnExchange.refundAmount).toBe(4500000 - 25000);
     expect(retCardRes.body.data.order.status).toBe('FULLY_RETURNED');
   });
 
@@ -488,7 +502,7 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     // Chặn type = EXCHANGE nhưng không chọn sản phẩm đổi mới
     const emptyExRes = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: walkInOrd.body.data._id,
         type: 'EXCHANGE',
@@ -496,12 +510,12 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
         exchangeItems: [],
       });
     expect(emptyExRes.status).toBe(400);
-    expect(emptyExRes.body.code).toBe('RETURN_DISABLED');
+    expect(emptyExRes.body.code).toBe('EXCHANGE_ITEMS_REQUIRED');
 
     // Chặn sản phẩm đổi có nhiều biến thể đang còn hàng nhưng không truyền color/size
     const missingVarRes = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: walkInOrd.body.data._id,
         type: 'EXCHANGE',
@@ -514,7 +528,7 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     // Chặn truyền phân loại không tồn tại
     const wrongVarRes = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: walkInOrd.body.data._id,
         type: 'EXCHANGE',
@@ -530,12 +544,12 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     const xanhVariant = sypikProd.variants.find((v: any) => v.color === 'Xanh Dương');
     expect(xanhVariant?.variantCode).toBeTruthy();
 
-    // Đổi 1 Kamito (2.300.000 + phí thẻ 41.400 = 2.341.400) sang:
+    // Đổi 1 Kamito (2.300.000 — đổi hàng KHÔNG hoàn phí thẻ 41.400) sang:
     //   1 SYPIK Xanh Dương (4.500.000, truyền bằng variantCode) + 2 Quấn cán Yonex lẻ (70.000, tự động tách 1 hộp)
-    //   Tổng hàng đổi = 4.570.000 => Khách trả thêm: 4.570.000 - 2.341.400 = 2.228.600 VND
+    //   Tổng hàng đổi = 4.570.000 => Khách trả thêm: 4.570.000 - 2.300.000 = 2.270.000 VND
     const okExRes = await request(app)
       .post('/api/v1/returns')
-      .set('x-user-id', 'sales1')
+      .set('x-user-id', 'admin')
       .send({
         orderId: walkInOrd.body.data._id,
         type: 'EXCHANGE',
@@ -558,10 +572,10 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     expect(okExRes.status).toBe(201);
     expect(okExRes.body.data.returnExchange.code).toMatch(/^DH-/);
     expect(okExRes.body.data.returnExchange.returnSubtotal).toBe(2300000);
-    expect(okExRes.body.data.returnExchange.refundedCardFee).toBe(expectedFee);
-    expect(okExRes.body.data.returnExchange.returnTotal).toBe(2300000 + expectedFee);
+    expect(okExRes.body.data.returnExchange.refundedCardFee).toBe(0);
+    expect(okExRes.body.data.returnExchange.returnTotal).toBe(2300000);
     expect(okExRes.body.data.returnExchange.exchangeTotal).toBe(4570000);
-    expect(okExRes.body.data.returnExchange.additionalCharge).toBe(4570000 - (2300000 + expectedFee));
+    expect(okExRes.body.data.returnExchange.additionalCharge).toBe(4570000 - 2300000);
 
     // Kiểm tra tồn kho sau đổi: hộp quấn cán giảm từ 2 -> 1, quấn cán lẻ từ 0 tách +10 xuất -2 còn 8
     const prodsAfter = await request(app).get('/api/v1/products').set('x-user-id', 'admin');

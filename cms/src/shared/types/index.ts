@@ -5,3 +5,4 @@ export * from "./orders";
 export * from "./services";
 export * from "./reports";
 export * from "./promotions";
+export * from "./consignment";

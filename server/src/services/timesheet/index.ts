@@ -11,6 +11,7 @@ export {
   buildTimesheet,
   getTimesheetReport,
   getMyAttendanceCalendar,
+  upsertMyCalendarNote,
 } from './timesheet.queries';
 
 export {
