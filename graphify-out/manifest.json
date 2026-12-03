@@ -582,9 +582,9 @@
     "semantic_hash": ""
   },
   "web/src/app/page.tsx": {
-    "mtime": 1796216425.9533358,
-    "seen": 1796266551.546633,
-    "ast_hash": "e132b612e44ca071b5c62885f75afd6c",
+    "mtime": 1796278183.2537076,
+    "seen": 1796278277.700295,
+    "ast_hash": "a671913c72f1e490fe1d1dccfef3dffa",
     "semantic_hash": ""
   },
   "web/tailwind.config.js": {
@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "docs/api-contract.md": {
-    "mtime": 1796270689.8852432,
-    "seen": 1796270740.51782,
-    "ast_hash": "4f900587169f3b80076d7c0094e757a2",
+    "mtime": 1796278257.1993678,
+    "seen": 1796278277.7007601,
+    "ast_hash": "3540b0c2ae6904c09b259dc098284165",
     "semantic_hash": ""
   },
   "docs/design/design-system.md": {
@@ -690,9 +690,9 @@
     "semantic_hash": ""
   },
   "docs/status.md": {
-    "mtime": 1796216425.908721,
-    "seen": 1796266551.547169,
-    "ast_hash": "c37a0df54f462557f219a3eaf444593f",
+    "mtime": 1796278183.1947699,
+    "seen": 1796278277.7007842,
+    "ast_hash": "38d097360f51164d3fcc791f749c6881",
     "semantic_hash": ""
   },
   "docs/test/baseline-2026-11-12.md": {
@@ -948,15 +948,15 @@
     "semantic_hash": ""
   },
   "server/src/repositories/index.ts": {
-    "mtime": 1796216425.9510288,
-    "seen": 1796266551.54636,
-    "ast_hash": "4731f88a15d6b7d500c9b53ea02bfac2",
+    "mtime": 1796278183.2496507,
+    "seen": 1796278277.700042,
+    "ast_hash": "b95f8d9a6e233a55bcc8f35cf2715c94",
     "semantic_hash": ""
   },
   "server/src/routes/index.ts": {
-    "mtime": 1796216425.951369,
-    "seen": 1796266551.5463731,
-    "ast_hash": "2147943296a3843c1d22347e96cb576f",
+    "mtime": 1796278183.2502162,
+    "seen": 1796278277.7000551,
+    "ast_hash": "7bee258563ce3097e50377dd9cb716de",
     "semantic_hash": ""
   },
   "server/src/shared/auth.ts": {
@@ -1026,9 +1026,9 @@
     "semantic_hash": ""
   },
   "server/scripts/routes-baseline.json": {
-    "mtime": 1796216425.9505928,
-    "seen": 1796266551.546255,
-    "ast_hash": "fb2f3d9f06203fb324ab223d0d0e6877",
+    "mtime": 1796278183.2489166,
+    "seen": 1796278277.6999412,
+    "ast_hash": "fdc4cc4dd909f03fb6ba837733f0386e",
     "semantic_hash": ""
   },
   "server/src/controllers/handover.controller.ts": {
@@ -1350,9 +1350,9 @@
     "semantic_hash": ""
   },
   "server/src/services/service-orders/index.ts": {
-    "mtime": 1796216425.9522626,
-    "seen": 1796266551.546506,
-    "ast_hash": "e77e5992a2bae9410ccf3e55f9dac19d",
+    "mtime": 1796278183.2526205,
+    "seen": 1796278277.7001789,
+    "ast_hash": "8ea607f33c9efaf1779d440c3e1ce8f8",
     "semantic_hash": ""
   },
   "server/src/services/service-orders/serviceOrder.rules.ts": {
@@ -1686,9 +1686,9 @@
     "semantic_hash": ""
   },
   "cms/src/shared/types/index.ts": {
-    "mtime": 1796216425.9059215,
-    "seen": 1796266551.5461729,
-    "ast_hash": "e76626e0d5ecbe313ac10b70f47e32ca",
+    "mtime": 1796278183.19262,
+    "seen": 1796278277.6998668,
+    "ast_hash": "eb68e572808c113a28001b145a69d99a",
     "semantic_hash": ""
   },
   "cms/src/shared/utils/format.ts": {
@@ -1902,9 +1902,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/services/components/ServiceManagementModule.tsx": {
-    "mtime": 1796216425.9036164,
-    "seen": 1796266551.546072,
-    "ast_hash": "9e4d380300d632e8ff4291b0e6961260",
+    "mtime": 1796278183.191511,
+    "seen": 1796278277.6997728,
+    "ast_hash": "f436e5a253fd1bd02df47bc71ee2bf6c",
     "semantic_hash": ""
   },
   "cms/src/features/services/index.ts": {
@@ -2838,9 +2838,9 @@
     "semantic_hash": ""
   },
   "cms/src/shared/api/endpoints.ts": {
-    "mtime": 1796216425.9050252,
-    "seen": 1796266551.546133,
-    "ast_hash": "e3bffab25f0fdcaf1548fcbf50836f70",
+    "mtime": 1796278183.1918237,
+    "seen": 1796278277.699829,
+    "ast_hash": "4c88e6e4ae0759d8b8f2d94a541a3016",
     "semantic_hash": ""
   },
   "server/src/shared/pagination.ts": {
@@ -2970,9 +2970,9 @@
     "semantic_hash": ""
   },
   "web/src/shared/api/endpoints.ts": {
-    "mtime": 1796216425.9541056,
-    "seen": 1796266551.546983,
-    "ast_hash": "318f22b5ff17dca2eb57940bc1624581",
+    "mtime": 1796278183.2563717,
+    "seen": 1796278277.700616,
+    "ast_hash": "778bd3a108323859dda3bd453c2654bf",
     "semantic_hash": ""
   },
   "web/src/shared/api/errors.ts": {
@@ -3012,9 +3012,9 @@
     "semantic_hash": ""
   },
   "web/src/shared/types/index.ts": {
-    "mtime": 1796216425.954848,
-    "seen": 1796266551.547014,
-    "ast_hash": "f95f75c4b0696db6b613e726b1ba90dd",
+    "mtime": 1796278183.2568648,
+    "seen": 1796278277.7006452,
+    "ast_hash": "b2598f5c83ef158a4b9a511f3bf65bcb",
     "semantic_hash": ""
   },
   "web/src/shared/types/orders.ts": {
@@ -3288,9 +3288,9 @@
     "semantic_hash": ""
   },
   "web/src/features/services/index.ts": {
-    "mtime": 1796216425.9537148,
-    "seen": 1796266551.546974,
-    "ast_hash": "436bbe7f95b1964d27739d1df29ae04d",
+    "mtime": 1796278183.2557847,
+    "seen": 1796278277.700608,
+    "ast_hash": "c2353f7b547daa5ad9fc4ee7dd2fb2d8",
     "semantic_hash": ""
   },
   "web/src/features/inventory/hooks/useInventoryTab.ts": {
@@ -4725,6 +4725,108 @@
     "mtime": 1796274343.5882056,
     "seen": 1796274376.5135858,
     "ast_hash": "bd8bf830cb3c2354c643b420e818a983",
+    "semantic_hash": ""
+  },
+  "cms/src/features/consignment/components/ConsignmentTab.tsx": {
+    "mtime": 1796278183.1904643,
+    "seen": 1796278277.69962,
+    "ast_hash": "f8afab2342cf5c68b86c5ef9e3e392b2",
+    "semantic_hash": ""
+  },
+  "cms/src/features/consignment/hooks/useConsignment.ts": {
+    "mtime": 1796278183.190894,
+    "seen": 1796278277.6996229,
+    "ast_hash": "ed6ddcc2ff2249acb99aa1d2a9ad93aa",
+    "semantic_hash": ""
+  },
+  "cms/src/features/consignment/index.ts": {
+    "mtime": 1796278183.1910586,
+    "seen": 1796278277.6996238,
+    "ast_hash": "ab8ff524cd1f3891af15ea678e786d8d",
+    "semantic_hash": ""
+  },
+  "cms/src/shared/types/consignment.ts": {
+    "mtime": 1796278183.1923366,
+    "seen": 1796278277.6998641,
+    "ast_hash": "8585f07d20c97bac2bda803b38d248e8",
+    "semantic_hash": ""
+  },
+  "server/src/controllers/consignment.controller.ts": {
+    "mtime": 1796278183.2491553,
+    "seen": 1796278277.6999612,
+    "ast_hash": "5e78d597edb8d7546b393b4d88417f58",
+    "semantic_hash": ""
+  },
+  "server/src/models/ConsignmentRacket.ts": {
+    "mtime": 1796278183.2493608,
+    "seen": 1796278277.700017,
+    "ast_hash": "422c510249dff15188148e7612074ed9",
+    "semantic_hash": ""
+  },
+  "server/src/routes/consignment.ts": {
+    "mtime": 1796278183.249847,
+    "seen": 1796278277.7000508,
+    "ast_hash": "1692f771292a3b6a42adae0fa5168198",
+    "semantic_hash": ""
+  },
+  "server/src/services/consignment/consignment.rules.ts": {
+    "mtime": 1796278183.2508962,
+    "seen": 1796278277.700097,
+    "ast_hash": "a1bb3cf3a362048bdd8f2b0600e0a19e",
+    "semantic_hash": ""
+  },
+  "server/src/services/consignment/consignment.service.ts": {
+    "mtime": 1796278183.2513893,
+    "seen": 1796278277.700099,
+    "ast_hash": "5b93efb6ec9c4d01316783dd431e07f4",
+    "semantic_hash": ""
+  },
+  "server/src/services/consignment/index.ts": {
+    "mtime": 1796278183.2518885,
+    "seen": 1796278277.7001002,
+    "ast_hash": "4f96556b4a747adbceb631a5088bbfc9",
+    "semantic_hash": ""
+  },
+  "server/tests/consignment.test.ts": {
+    "mtime": 1796278183.252952,
+    "seen": 1796278277.700227,
+    "ast_hash": "5d9e3053a1763fde0dafe0fa28339f16",
+    "semantic_hash": ""
+  },
+  "web/src/features/consignment/components/ConsignmentTab.tsx": {
+    "mtime": 1796278183.25441,
+    "seen": 1796278277.700352,
+    "ast_hash": "65357ba2193347406dc57e818a46c5fe",
+    "semantic_hash": ""
+  },
+  "web/src/features/consignment/hooks/useConsignment.ts": {
+    "mtime": 1796278183.2548826,
+    "seen": 1796278277.700353,
+    "ast_hash": "9939c2521bae1dac1d379aae5c59afff",
+    "semantic_hash": ""
+  },
+  "web/src/features/consignment/index.ts": {
+    "mtime": 1796278183.2550626,
+    "seen": 1796278277.700355,
+    "ast_hash": "ab8ff524cd1f3891af15ea678e786d8d",
+    "semantic_hash": ""
+  },
+  "web/src/features/services/components/ServicesWorkspace.tsx": {
+    "mtime": 1796278183.2552843,
+    "seen": 1796278277.700599,
+    "ast_hash": "c48e469dfe43b046dd01cc6e767a6660",
+    "semantic_hash": ""
+  },
+  "web/src/shared/types/consignment.ts": {
+    "mtime": 1796278183.2565649,
+    "seen": 1796278277.700641,
+    "ast_hash": "8585f07d20c97bac2bda803b38d248e8",
+    "semantic_hash": ""
+  },
+  "docs/requirements/ky-gui-vot-2hand.md": {
+    "mtime": 1796278183.1941435,
+    "seen": 1796278277.700781,
+    "ast_hash": "fdb531a00f0fb18ec6538354d00d76ff",
     "semantic_hash": ""
   },
   "cms/package-lock.json": {

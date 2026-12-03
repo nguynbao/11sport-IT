@@ -16,6 +16,7 @@ import { HolidayModel, IHoliday } from '../models/Holiday';
 import { AttendanceConfigModel, IAttendanceConfig } from '../models/AttendanceConfig';
 import { ServiceTypeModel, IServiceType } from '../models/ServiceType';
 import { ServiceOrderModel, IServiceOrder } from '../models/ServiceOrder';
+import { ConsignmentRacketModel, IConsignmentRacket } from '../models/ConsignmentRacket';
 import { Repository } from './base.repository';
 
 export { Repository, memoryStore } from './base.repository';
@@ -38,3 +39,4 @@ export const holidayRepo = new Repository<IHoliday>(HolidayModel, 'holidays');
 export const attendanceConfigRepo = new Repository<IAttendanceConfig>(AttendanceConfigModel, 'attendance_configs');
 export const serviceTypeRepo = new Repository<IServiceType>(ServiceTypeModel, 'service_types');
 export const serviceOrderRepo = new Repository<IServiceOrder>(ServiceOrderModel, 'service_orders');
+export const consignmentRacketRepo = new Repository<IConsignmentRacket>(ConsignmentRacketModel, 'consignment_rackets');
