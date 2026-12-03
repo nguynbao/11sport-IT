@@ -344,11 +344,12 @@ describe('11Sport POS & Inventory API Integration Tests (AC-01 to AC-07)', () =>
     expect(returnRes.status).toBe(201);
     const retData = returnRes.body.data.returnExchange;
     expect(retData.returnSubtotal).toBe(560000);
-    expect(retData.refundedCardFee).toBe(10080);
-    expect(retData.returnTotal).toBe(570080);
+    // Đổi hàng KHÔNG hoàn phí quẹt thẻ (chỉ trả hàng RETURN mới hoàn)
+    expect(retData.refundedCardFee).toBe(0);
+    expect(retData.returnTotal).toBe(560000);
     expect(retData.exchangeTotal).toBe(850000);
-    expect(retData.netDifference).toBe(279920);
-    expect(retData.additionalCharge).toBe(279920);
+    expect(retData.netDifference).toBe(290000);
+    expect(retData.additionalCharge).toBe(290000);
     expect(retData.refundAmount).toBe(0);
     expect(returnRes.body.data.order.status).toBe('PARTIALLY_RETURNED');
 
@@ -460,7 +461,7 @@ describe('11Sport POS & Inventory API Integration Tests (AC-01 to AC-07)', () =>
     expect(exceedReturnRes.status).toBe(400);
     expect(exceedReturnRes.body.code).toBe('EXCEED_RETURNABLE_QUANTITY');
 
-    // 5. BR-16: Đổi toàn bộ số lượng đã mua -> trạng thái đơn gốc chuyển thành FULLY_RETURNED & hoàn lại phí thẻ vào returnTotal
+    // 5. BR-16: Đổi toàn bộ số lượng đã mua -> trạng thái đơn gốc chuyển thành FULLY_RETURNED; ĐỔI HÀNG không hoàn phí thẻ
     const fullReturnRes = await request(app)
       .post('/api/v1/returns')
       .send({
@@ -474,11 +475,38 @@ describe('11Sport POS & Inventory API Integration Tests (AC-01 to AC-07)', () =>
           { productId: sellableProd._id, quantity: 1 },
         ],
       });
-    const expectedCardFeeRefund4 = Math.round(sellableProd.sellingPrice * 0.04);
     expect(fullReturnRes.status).toBe(201);
     expect(fullReturnRes.body.data.order.status).toBe('FULLY_RETURNED');
-    expect(fullReturnRes.body.data.returnExchange.refundedCardFee).toBe(expectedCardFeeRefund4);
-    expect(fullReturnRes.body.data.returnExchange.returnTotal).toBe(
+    expect(fullReturnRes.body.data.returnExchange.refundedCardFee).toBe(0);
+    expect(fullReturnRes.body.data.returnExchange.returnTotal).toBe(sellableProd.sellingPrice);
+
+    // 6. TRẢ HÀNG thuần (RETURN) trên đơn quẹt thẻ -> hoàn lại đúng phí thẻ 4%
+    const cardOrderRes = await request(app)
+      .post('/api/v1/orders')
+      .send({
+        customerName: 'Phạm Minh Trả Hàng Thẻ',
+        customerPhone: '0977888998',
+        paymentMethod: 'CARD',
+        hasCardFee: true,
+        cardFeePercent: 4,
+        items: [{ productId: sellableProd._id, quantity: 1 }],
+      });
+    expect(cardOrderRes.status).toBe(201);
+    const pureReturnRes = await request(app)
+      .post('/api/v1/returns')
+      .send({
+        orderId: cardOrderRes.body.data._id,
+        type: 'RETURN',
+        refundMethod: 'CASH',
+        note: 'Khách trả hàng, hoàn lại phí thẻ',
+        returnItems: [
+          { productId: sellableProd._id, quantity: 1, condition: 'GOOD' },
+        ],
+      });
+    const expectedCardFeeRefund4 = Math.round(sellableProd.sellingPrice * 0.04);
+    expect(pureReturnRes.status).toBe(201);
+    expect(pureReturnRes.body.data.returnExchange.refundedCardFee).toBe(expectedCardFeeRefund4);
+    expect(pureReturnRes.body.data.returnExchange.returnTotal).toBe(
       sellableProd.sellingPrice + expectedCardFeeRefund4
     );
   });
