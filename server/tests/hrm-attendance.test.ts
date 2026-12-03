@@ -431,6 +431,47 @@ describe('HRM, Attendance, WFH & Shift Handover API Tests (v4.0)', () => {
       .set('Authorization', `Bearer ${hrToken}`);
     expect(delHol.status).toBe(200);
     expect(delHol.body.data.success).toBe(true);
+
+    // HR thêm mục Nhắc nhở (REMINDER): ngày thường truyền xuống nhân sự, không tính nghỉ lễ chính thức
+    const createRem = await request(app)
+      .post('/api/v1/holidays')
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({
+        date: '2026-06-15',
+        name: 'Nhắc kiểm kê kho',
+        note: 'Toàn bộ nhân sự kiểm kê sau 17h',
+        type: 'REMINDER',
+        isOfficialDayOff: true, // cố tình gửi true để kiểm tra server luôn ép về false cho REMINDER
+      });
+    expect(createRem.status).toBe(201);
+    expect(createRem.body.data.type).toBe('REMINDER');
+    expect(createRem.body.data.isOfficialDayOff).toBe(false);
+
+    const listRem = await request(app).get('/api/v1/holidays?year=2026');
+    expect(listRem.status).toBe(200);
+    const remItem = listRem.body.data.find((h: any) => h.date === '2026-06-15');
+    expect(remItem?.type).toBe('REMINDER');
+    expect(remItem?.isOfficialDayOff).toBe(false);
+
+    // HR sửa nội dung nhắc nhở đã tạo
+    const updRem = await request(app)
+      .put(`/api/v1/holidays/${createRem.body.data._id}`)
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({
+        date: '2026-06-15',
+        name: 'Nhắc kiểm kê kho (đã cập nhật)',
+        note: 'Kiểm kê sau 18h',
+        type: 'REMINDER',
+      });
+    expect(updRem.status).toBe(200);
+    expect(updRem.body.data.name).toBe('Nhắc kiểm kê kho (đã cập nhật)');
+    expect(updRem.body.data.note).toBe('Kiểm kê sau 18h');
+    expect(updRem.body.data.isOfficialDayOff).toBe(false);
+
+    const delRem = await request(app)
+      .delete(`/api/v1/holidays/${createRem.body.data._id}`)
+      .set('Authorization', `Bearer ${hrToken}`);
+    expect(delRem.status).toBe(200);
   });
 
   it('6. Cấu hình IP Wi-Fi chấm công (cả 2 cơ sở): HR, Admin, CEO được quyền cấu hình; chặn role khác; và đối chiếu check-in theo IP DB', async () => {

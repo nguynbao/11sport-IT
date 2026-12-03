@@ -1,6 +1,16 @@
 import { holidayRepo } from "../../repositories";
 import { ApiError } from "../../shared/errors";
+import type { HolidayType } from "../../models/Holiday";
 import { convertSolar2Lunar, VietnamHolidayItem } from "./lunarCalendar.rules";
+
+const VALID_HOLIDAY_TYPES = new Set<HolidayType>(['OFFICIAL', 'EVENT', 'REMINDER']);
+
+function resolveHolidayType(rawType: unknown, isOfficialDayOff: unknown): HolidayType {
+  if (typeof rawType === 'string' && VALID_HOLIDAY_TYPES.has(rawType as HolidayType)) {
+    return rawType as HolidayType;
+  }
+  return isOfficialDayOff === false ? 'EVENT' : 'OFFICIAL';
+}
 
 const externalHolidayCache = new Map<
   number,
@@ -139,7 +149,10 @@ export async function getMergedHolidayMap(years: number[]): Promise<Map<string, 
 
   for (const list of vnLists) {
     for (const item of list) {
-      mergedMap.set(item.date, item);
+      mergedMap.set(item.date, {
+        ...item,
+        type: item.isOfficialDayOff === false ? 'EVENT' : 'OFFICIAL',
+      });
     }
   }
 
@@ -148,17 +161,23 @@ export async function getMergedHolidayMap(years: number[]): Promise<Map<string, 
       mergedMap.delete(dbItem.date);
     } else {
       const vnMatch = mergedMap.get(dbItem.date);
-      const resolvedOfficial =
-        vnMatch && dbItem.name === vnMatch.name
-          ? Boolean(vnMatch.isOfficialDayOff)
+      const isVnExact = Boolean(vnMatch && dbItem.name === vnMatch.name);
+      const rawType = (dbItem as any).type;
+      const resolvedType: HolidayType = isVnExact
+        ? (vnMatch.isOfficialDayOff === false ? 'EVENT' : 'OFFICIAL')
+        : VALID_HOLIDAY_TYPES.has(rawType)
+          ? (rawType as HolidayType)
           : typeof dbItem.isOfficialDayOff === 'boolean'
-            ? dbItem.isOfficialDayOff
+            ? (dbItem.isOfficialDayOff ? 'OFFICIAL' : 'EVENT')
             : vnMatch
-              ? Boolean(vnMatch.isOfficialDayOff)
-              : true;
+              ? (vnMatch.isOfficialDayOff === false ? 'EVENT' : 'OFFICIAL')
+              : 'OFFICIAL';
+
+      const resolvedOfficial = resolvedType === 'OFFICIAL';
 
       mergedMap.set(dbItem.date, {
         ...(typeof (dbItem as any).toObject === 'function' ? (dbItem as any).toObject() : dbItem),
+        type: resolvedType,
         isOfficialDayOff: resolvedOfficial,
         lunarDate: dbItem.lunarDate || vnMatch?.lunarDate || undefined,
       });
@@ -211,12 +230,16 @@ export async function createHoliday(body: {
   date?: unknown;
   name?: unknown;
   note?: unknown;
+  type?: unknown;
   isOfficialDayOff?: unknown;
 }) {
-  const { date, name, note = '', isOfficialDayOff = true } = body || {};
+  const { date, name, note = '', type, isOfficialDayOff = true } = body || {};
   if (!date || !name) {
-    throw new ApiError(400, 'VALIDATION_ERROR', 'Ngày lễ và tên ngày lễ bắt buộc nhập');
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Ngày áp dụng và tiêu đề bắt buộc nhập');
   }
+
+  const resolvedType = resolveHolidayType(type, isOfficialDayOff);
+  const resolvedOfficial = resolvedType === 'OFFICIAL';
 
   const cleanDate = String(date).trim();
   const existing = await holidayRepo.findOne({ date: cleanDate });
@@ -225,17 +248,93 @@ export async function createHoliday(body: {
       return holidayRepo.updateById(existing._id, {
         name: String(name).trim(),
         note: String(note).trim(),
-        isOfficialDayOff: Boolean(isOfficialDayOff),
+        type: resolvedType,
+        isOfficialDayOff: resolvedOfficial,
       });
     }
-    throw new ApiError(400, 'DUPLICATE_HOLIDAY', 'Ngày này đã được cấu hình ngày lễ rồi');
+    throw new ApiError(400, 'DUPLICATE_HOLIDAY', 'Ngày này đã có mục ngày lễ hoặc nhắc nhở rồi');
   }
 
   return holidayRepo.create({
     date: cleanDate,
     name: String(name).trim(),
     note: String(note).trim(),
-    isOfficialDayOff: Boolean(isOfficialDayOff),
+    type: resolvedType,
+    isOfficialDayOff: resolvedOfficial,
+  });
+}
+
+export async function updateHolidayById(
+  id: string,
+  body: {
+    date?: unknown;
+    name?: unknown;
+    note?: unknown;
+    type?: unknown;
+    isOfficialDayOff?: unknown;
+  }
+) {
+  const { date, name, note, type, isOfficialDayOff } = body || {};
+
+  if (id.startsWith('vn-')) {
+    const vnDateStr = id.replace(/^vn-/, '');
+    const cleanDate = date ? String(date).trim() : vnDateStr;
+    const cleanName = String(name || '').trim();
+    if (!cleanName) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Tiêu đề bắt buộc nhập');
+    }
+    const resolvedType = resolveHolidayType(type, isOfficialDayOff);
+    const resolvedOfficial = resolvedType === 'OFFICIAL';
+
+    const existing = await holidayRepo.findOne({ date: cleanDate });
+    if (existing) {
+      return holidayRepo.updateById(existing._id, {
+        date: cleanDate,
+        name: cleanName,
+        note: note !== undefined ? String(note).trim() : existing.note || '',
+        type: resolvedType,
+        isOfficialDayOff: resolvedOfficial,
+      });
+    }
+    return holidayRepo.create({
+      date: cleanDate,
+      name: cleanName,
+      note: note !== undefined ? String(note).trim() : '',
+      type: resolvedType,
+      isOfficialDayOff: resolvedOfficial,
+    });
+  }
+
+  const existing = await holidayRepo.findById(id);
+  if (!existing || existing.name === '__DELETED__') {
+    throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy ngày lễ / nhắc nhở');
+  }
+
+  const cleanDate = date ? String(date).trim() : existing.date;
+  const cleanName = name !== undefined ? String(name).trim() : existing.name;
+  if (!cleanDate || !cleanName) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Ngày áp dụng và tiêu đề bắt buộc nhập');
+  }
+
+  if (cleanDate !== existing.date) {
+    const conflict = await holidayRepo.findOne({ date: cleanDate });
+    if (conflict && String(conflict._id) !== String(existing._id) && conflict.name !== '__DELETED__') {
+      throw new ApiError(400, 'DUPLICATE_HOLIDAY', 'Ngày này đã có mục ngày lễ hoặc nhắc nhở rồi');
+    }
+  }
+
+  const resolvedType = resolveHolidayType(
+    type !== undefined ? type : existing.type,
+    isOfficialDayOff !== undefined ? isOfficialDayOff : existing.isOfficialDayOff
+  );
+  const resolvedOfficial = resolvedType === 'OFFICIAL';
+
+  return holidayRepo.updateById(id, {
+    date: cleanDate,
+    name: cleanName,
+    note: note !== undefined ? String(note).trim() : existing.note || '',
+    type: resolvedType,
+    isOfficialDayOff: resolvedOfficial,
   });
 }
 

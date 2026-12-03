@@ -1,10 +1,13 @@
 import type { ContractType, Department, StaffUser, UserRole } from "./staff";
 
+export type HolidayType = "OFFICIAL" | "EVENT" | "REMINDER";
+
 export interface Holiday {
   _id: string;
   date: string;
   name: string;
   note?: string;
+  type?: HolidayType;
   isSystemVn?: boolean;
   isOfficialDayOff?: boolean;
   lunarDate?: string;
@@ -231,7 +234,7 @@ export interface TimesheetDay {
   day: number;
   weekday: number;
   isToday: boolean;
-  holiday: { name: string; isOfficialDayOff: boolean } | null;
+  holiday: { name: string; isOfficialDayOff: boolean; type?: HolidayType; note?: string } | null;
 }
 
 export interface TimesheetMonthMeta {

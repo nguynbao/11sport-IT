@@ -68,7 +68,8 @@ export function DayCell({
   const isUnpaidHoliday = cell.code === "HOLIDAY" && !cell.isPaidHoliday;
   const st = isUnpaidHoliday ? STATUS.DAY_OFF : STATUS[cell.code];
   const hasPending = (cell.leaveRequests || []).some((l) => l.status === "PENDING");
-  const eventHoliday = day.holiday && !day.holiday.isOfficialDayOff ? day.holiday : null;
+  const reminderHoliday = day.holiday && day.holiday.type === "REMINDER" ? day.holiday : null;
+  const eventHoliday = day.holiday && !day.holiday.isOfficialDayOff && !reminderHoliday ? day.holiday : null;
   const officialHoliday = day.holiday && day.holiday.isOfficialDayOff ? day.holiday : null;
   const shiftLabel =
     cell.shiftCode === "BOTH"
@@ -99,8 +100,13 @@ export function DayCell({
           x{multiplier} lương
         </span>
       )}
+      {!cell.isHolidayWork && reminderHoliday && (
+        <span className="hidden sm:block pointer-events-none absolute top-[7px] -right-[22px] w-[78px] rotate-45 bg-[#16A34A] text-white text-[8px] font-black text-center py-[1px]">
+          Nhắc nhở
+        </span>
+      )}
       {!cell.isHolidayWork && eventHoliday && (
-        <span className="hidden sm:block pointer-events-none absolute top-[7px] -right-[22px] w-[78px] rotate-45 bg-amber-500 text-white text-[8px] font-black text-center py-[1px]">
+        <span className="hidden sm:block pointer-events-none absolute top-[7px] -right-[22px] w-[78px] rotate-45 bg-[#0891B2] text-white text-[8px] font-black text-center py-[1px]">
           Sự kiện
         </span>
       )}
@@ -231,7 +237,9 @@ export function DayDetailModal({
       onClick={onClose}
     >
       <div
-        className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-3xl shadow-2xl max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className={`bg-white w-full ${
+          day.holiday?.note ? "sm:max-w-2xl" : "sm:max-w-md"
+        } rounded-t-2xl sm:rounded-3xl shadow-2xl max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom))]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sm:hidden w-10 h-1 rounded-full bg-slate-300 mx-auto mt-2.5" />
@@ -244,22 +252,40 @@ export function DayDetailModal({
               <span className={`w-3 h-3 rounded ${st.dot}`} />
               <span className="text-base font-extrabold text-slate-900">{st.label}</span>
             </div>
-            {day.holiday && (
-              <span
-                className={`inline-block mt-1.5 px-2 py-0.5 rounded text-[11px] font-bold ${
-                  day.holiday.isOfficialDayOff ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"
-                }`}
-              >
-                {day.holiday.isOfficialDayOff ? "Lễ chính thức" : "Sự kiện"}: {day.holiday.name}
-              </span>
-            )}
           </div>
           <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-700">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="px-5 py-4 space-y-3 text-sm">
+        <div className="px-5 py-4 space-y-3.5 text-sm">
+          {day.holiday && (
+            <div className="pb-3 border-b border-slate-100 dark:border-slate-700/80 space-y-1.5">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                  day.holiday.isOfficialDayOff
+                    ? "bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200"
+                    : day.holiday.type === "REMINDER"
+                      ? "bg-[#DCFCE7] text-[#15803D] dark:bg-[#166534] dark:text-[#DCFCE7]"
+                      : "bg-[#CFFAFE] text-[#0E7490] dark:bg-[#155E75] dark:text-[#CFFAFE]"
+                }`}
+              >
+                {day.holiday.isOfficialDayOff
+                  ? "Lễ chính thức"
+                  : day.holiday.type === "REMINDER"
+                    ? "Nhắc nhở HR"
+                    : "Sự kiện"}
+              </span>
+              <div className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+                {day.holiday.name}
+              </div>
+              {day.holiday.note && (
+                <p className="text-sm leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre-line">
+                  {day.holiday.note}
+                </p>
+              )}
+            </div>
+          )}
           {cell.attendanceId ? (
             <div className="grid grid-cols-3 gap-2 text-center">
               <InfoBox label="Giờ vào" value={cell.checkIn || "—"} />

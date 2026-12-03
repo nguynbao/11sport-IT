@@ -1138,14 +1138,22 @@
 - `DELETE /api/v1/shifts/handover/:id` (Role `ADMIN`)
   - Admin xóa phiếu bàn giao ca bị lập nhầm trên CMS.
 
-#### D. Cấu hình Ngày Lễ (`/holidays`)
+#### D. Cấu hình Ngày Lễ & Nhắc Nhở (`/holidays`)
 - `GET /api/v1/holidays`
   - Query: `?year=2026` (mặc định năm hiện tại).
-  - Trả về danh sách các ngày lễ trong năm (hợp nhất giữa các ngày lễ công ty trong DB và lịch lễ Việt Nam theo năm từ API công khai `Nager.Date` + bộ lịch Âm - Dương lịch Việt Nam: Tết Dương Lịch, Tết Nguyên Đán, Giỗ Tổ Hùng Vương 10/3 ÂL, 30/4, 1/5, Quốc Khánh 2/9 và các ngày lễ lớn tại Việt Nam).
+  - Trả về danh sách các ngày lễ, sự kiện và nhắc nhở trong năm (hợp nhất giữa dữ liệu công ty trong DB và lịch lễ Việt Nam theo năm từ API công khai `Nager.Date` + bộ lịch Âm - Dương lịch Việt Nam).
+  - Mỗi phần tử gồm: `{ _id, date, name, note?, type: "OFFICIAL" | "EVENT" | "REMINDER", isOfficialDayOff: boolean, lunarDate? }`.
+    - `OFFICIAL`: Nghỉ lễ chính thức (`isOfficialDayOff: true`, được tính tăng lương khi đi làm / nghỉ hưởng lương theo quy định).
+    - `EVENT`: Lễ sự kiện / Kỷ niệm (`isOfficialDayOff: false`, không tính tăng lương).
+    - `REMINDER`: Nhắc nhở (`isOfficialDayOff: false`, ngày làm việc bình thường — HR ghi chú/nhắc nhở truyền xuống nhân sự, không ảnh hưởng công/lương).
 - `POST /api/v1/holidays/sync-vn` (Role `HR` hoặc `ADMIN`)
   - Body: `{ "year": 2026 }` — Đồng bộ và lưu lịch ngày lễ Việt Nam của năm đó vào DB công ty.
 - `POST /api/v1/holidays` (Role `HR` hoặc `ADMIN`)
-  - Body: `{ "date": "2026-01-01", "name": "Tết Dương Lịch", "note": "Nghỉ lễ toàn quốc" }`.
+  - Body: `{ "date": "2026-01-01", "name": "Tết Dương Lịch", "note": "Nghỉ lễ toàn quốc", "type": "OFFICIAL" | "EVENT" | "REMINDER", "isOfficialDayOff"?: boolean }`.
+  - Nếu không truyền `type`, mặc định suy từ `isOfficialDayOff` (`true` -> `"OFFICIAL"`, `false` -> `"EVENT"`). Nếu `type === "REMINDER"`, `isOfficialDayOff` luôn là `false`.
+- `PUT /api/v1/holidays/:id` (Role `HR` hoặc `ADMIN`)
+  - Body: `{ "date"?: "2026-01-01", "name"?: "...", "note"?: "...", "type"?: "OFFICIAL" | "EVENT" | "REMINDER", "isOfficialDayOff"?: boolean }`.
+  - Hỗ trợ sửa cả ngày lễ đã lưu trong DB lẫn ngày lễ mặc định VN (`id` dạng `vn-YYYY-MM-DD`, tự động lưu đè vào DB).
 - `DELETE /api/v1/holidays/:id` (Role `HR` hoặc `ADMIN`).
 
 #### E. Kiểm tra Phiên bản Build trên Web & CMS (`GET /api/version`)

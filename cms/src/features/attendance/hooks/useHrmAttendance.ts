@@ -1,9 +1,9 @@
 
 import { fetchLeaveRequests,reviewLeaveRequestApi } from "@/features/leave";
 import { fetchShiftSchedule } from "@/features/shifts";
-import { Holiday,LeaveRequest,StaffUser } from "@/shared/types";
+import { Holiday,HolidayType,LeaveRequest,StaffUser } from "@/shared/types";
 import React,{ useEffect,useState } from "react";
-import { createHolidayApi,deleteHolidayApi,fetchHolidays,syncVietnamHolidaysApi } from "../api";
+import { createHolidayApi,deleteHolidayApi,fetchHolidays,syncVietnamHolidaysApi,updateHolidayApi } from "../api";
 
 
 
@@ -17,7 +17,8 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
   const [holidayDate, setHolidayDate] = useState("");
   const [holidayName, setHolidayName] = useState("");
   const [holidayNote, setHolidayNote] = useState("");
-  const [holidayIsOfficial, setHolidayIsOfficial] = useState<boolean>(true);
+  const [holidayType, setHolidayType] = useState<HolidayType>("OFFICIAL");
+  const [editingHolidayId, setEditingHolidayId] = useState<string | null>(null);
   const [showAddHolidayModal, setShowAddHolidayModal] = useState(false);
   const [holidayLoading, setHolidayLoading] = useState(false);
   const [syncingVn, setSyncingVn] = useState(false);
@@ -136,26 +137,58 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
     setCalendarMonth(now.getMonth());
   };
 
+  const openCreateHolidayModal = (dateStr?: string) => {
+    setEditingHolidayId(null);
+    setHolidayDate(
+      dateStr || `${calendarYear}-${String(calendarMonth + 1).padStart(2, "0")}-01`
+    );
+    setHolidayName("");
+    setHolidayNote("");
+    setHolidayType("OFFICIAL");
+    setShowAddHolidayModal(true);
+  };
+
+  const openEditHolidayModal = (h: Holiday) => {
+    setEditingHolidayId(h._id);
+    setHolidayDate(h.date);
+    setHolidayName(h.name || "");
+    setHolidayNote(h.note || "");
+    setHolidayType(getHolidayType(h));
+    setShowAddHolidayModal(true);
+  };
+
   const handleCreateHoliday = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!holidayDate || !holidayName) return;
     setHolidayLoading(true);
     try {
-      await createHolidayApi({
+      const payload = {
         date: holidayDate,
         name: holidayName,
         note: holidayNote,
-        isOfficialDayOff: holidayIsOfficial,
-      });
-      showToast("Đã thêm ngày lễ mới thành công");
+        type: holidayType,
+        isOfficialDayOff: holidayType === "OFFICIAL",
+      };
+      if (editingHolidayId) {
+        await updateHolidayApi(editingHolidayId, payload);
+        showToast("Đã cập nhật thành công");
+      } else {
+        await createHolidayApi(payload);
+        showToast(
+          holidayType === "REMINDER"
+            ? "Đã thêm nhắc nhở mới thành công"
+            : "Đã thêm ngày lễ mới thành công"
+        );
+      }
       setShowAddHolidayModal(false);
+      setEditingHolidayId(null);
       setHolidayDate("");
       setHolidayName("");
       setHolidayNote("");
-      setHolidayIsOfficial(true);
+      setHolidayType("OFFICIAL");
       loadHolidays(calendarYear);
     } catch (err: any) {
-      alert(err.message || "Lỗi tạo ngày lễ");
+      alert(err.message || "Lỗi lưu thông tin");
     } finally {
       setHolidayLoading(false);
     }
@@ -254,26 +287,34 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
     [holidays, calendarYear]
   );
 
-  // Kiểm tra chính xác Ngày Nghỉ Lễ Chính Thức (được tăng lương) vs Lễ Sự Kiện / Kỷ Niệm (không tăng lương)
-  const checkIsOfficialHoliday = (h?: Holiday): boolean => {
-    if (!h) return false;
+  // Phân loại chính xác: Nghỉ lễ chính thức (OFFICIAL) vs Lễ sự kiện (EVENT) vs Nhắc nhở (REMINDER)
+  const getHolidayType = (h?: Holiday): HolidayType => {
+    if (!h) return "OFFICIAL";
+    if (h.type === "REMINDER") return "REMINDER";
     const mmdd = h.date.slice(5);
     const eventMmdd = ["03-08", "06-01", "10-20", "11-20", "12-24", "12-25", "02-14"];
-    if (eventMmdd.includes(mmdd)) return false;
+    if (eventMmdd.includes(mmdd)) return "EVENT";
     if (/nguyên tiêu|vu lan|trung thu|phụ nữ|nhà giáo|thiếu nhi|giáng sinh|noel/i.test(h.name)) {
-      return false;
+      return "EVENT";
     }
-    if (typeof h.isOfficialDayOff === "boolean") {
-      return h.isOfficialDayOff;
-    }
-    return true;
+    if (h.type === "EVENT" || h.isOfficialDayOff === false) return "EVENT";
+    return "OFFICIAL";
   };
 
+  const checkIsOfficialHoliday = (h?: Holiday): boolean => getHolidayType(h) === "OFFICIAL";
+
   const officialCountInYear = React.useMemo(
-    () => currentYearHolidays.filter((h) => checkIsOfficialHoliday(h)).length,
+    () => currentYearHolidays.filter((h) => getHolidayType(h) === "OFFICIAL").length,
     [currentYearHolidays]
   );
-  const eventCountInYear = currentYearHolidays.length - officialCountInYear;
+  const eventCountInYear = React.useMemo(
+    () => currentYearHolidays.filter((h) => getHolidayType(h) === "EVENT").length,
+    [currentYearHolidays]
+  );
+  const reminderCountInYear = React.useMemo(
+    () => currentYearHolidays.filter((h) => getHolidayType(h) === "REMINDER").length,
+    [currentYearHolidays]
+  );
 
 
   return {
@@ -286,8 +327,11 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
     setHolidayName,
     holidayNote,
     setHolidayNote,
-    holidayIsOfficial,
-    setHolidayIsOfficial,
+    holidayType,
+    setHolidayType,
+    editingHolidayId,
+    openCreateHolidayModal,
+    openEditHolidayModal,
     showAddHolidayModal,
     setShowAddHolidayModal,
     holidayLoading,
@@ -316,9 +360,11 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
     calendarCells,
     currentMonthHolidays,
     currentYearHolidays,
+    getHolidayType,
     checkIsOfficialHoliday,
     officialCountInYear,
     eventCountInYear,
+    reminderCountInYear,
   };
 }
 

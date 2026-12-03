@@ -66,7 +66,11 @@ export default function MyCalendarDayModal({
 
   return (
     <div className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div
+        className={`bg-white w-full ${
+          day.holiday?.note ? "sm:max-w-2xl" : "sm:max-w-md"
+        } rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto`}
+      >
         <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between">
           <div>
             <div className="text-xs font-semibold text-slate-500">
@@ -76,21 +80,40 @@ export default function MyCalendarDayModal({
               <span className={`w-3 h-3 rounded ${st.dot}`} />
               <span className="text-base font-extrabold text-slate-900">{st.label}</span>
             </div>
-            {day.holiday && (
-              <span
-                className={`inline-block mt-1.5 px-2 py-0.5 rounded text-[11px] font-bold ${day.holiday.isOfficialDayOff ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"
-                  }`}
-              >
-                {day.holiday.isOfficialDayOff ? "Lễ chính thức" : "Sự kiện"}: {day.holiday.name}
-              </span>
-            )}
           </div>
           <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-700">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="px-5 py-4 space-y-3 text-sm">
+        <div className="px-5 py-4 space-y-3.5 text-sm">
+          {day.holiday && (
+            <div className="pb-3 border-b border-slate-100 dark:border-slate-700/80 space-y-1.5">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                  day.holiday.isOfficialDayOff
+                    ? "bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-200"
+                    : day.holiday.type === "REMINDER"
+                      ? "bg-[#DCFCE7] text-[#15803D] dark:bg-[#166534] dark:text-[#DCFCE7]"
+                      : "bg-[#CFFAFE] text-[#0E7490] dark:bg-[#155E75] dark:text-[#CFFAFE]"
+                }`}
+              >
+                {day.holiday.isOfficialDayOff
+                  ? "Lễ chính thức"
+                  : day.holiday.type === "REMINDER"
+                    ? "Nhắc nhở HR"
+                    : "Sự kiện"}
+              </span>
+              <div className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+                {day.holiday.name}
+              </div>
+              {day.holiday.note && (
+                <p className="text-sm leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre-line">
+                  {day.holiday.note}
+                </p>
+              )}
+            </div>
+          )}
           {cell.attendanceId ? (
             <div className="grid grid-cols-3 gap-2 text-center">
               <InfoBox label="Giờ vào" value={cell.checkIn || "—"} />

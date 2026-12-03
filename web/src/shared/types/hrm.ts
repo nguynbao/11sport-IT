@@ -284,7 +284,12 @@ export interface MyCalendarDay {
   day: number;
   weekday: number;
   isToday: boolean;
-  holiday: { name: string; isOfficialDayOff: boolean } | null;
+  holiday: {
+    name: string;
+    isOfficialDayOff: boolean;
+    type?: "OFFICIAL" | "EVENT" | "REMINDER";
+    note?: string;
+  } | null;
 }
 
 export interface MyCalendarData {

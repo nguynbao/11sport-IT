@@ -61,7 +61,14 @@ export async function buildTimesheet(params: {
         day: i + 1,
         weekday: d.getDay(),
         isToday: date === todayStr,
-        holiday: h ? { name: h.name, isOfficialDayOff: h.isOfficialDayOff !== false } : null,
+        holiday: h
+          ? {
+              name: h.name,
+              isOfficialDayOff: h.type !== 'REMINDER' && h.isOfficialDayOff !== false,
+              type: (h.type as 'OFFICIAL' | 'EVENT' | 'REMINDER') || (h.isOfficialDayOff === false ? 'EVENT' : 'OFFICIAL'),
+              note: h.note || '',
+            }
+          : null,
       };
     });
 

@@ -35,10 +35,28 @@ export async function createHolidayApi(data: {
   date: string;
   name: string;
   note?: string;
+  type?: "OFFICIAL" | "EVENT" | "REMINDER";
   isOfficialDayOff?: boolean;
 }): Promise<Holiday> {
   const res = await apiRequest<Holiday>(API_ENDPOINTS.HOLIDAYS.BASE, {
     method: "POST",
+    body: JSON.stringify(data),
+  });
+  return res.data;
+}
+
+export async function updateHolidayApi(
+  id: string,
+  data: {
+    date: string;
+    name: string;
+    note?: string;
+    type?: "OFFICIAL" | "EVENT" | "REMINDER";
+    isOfficialDayOff?: boolean;
+  }
+): Promise<Holiday> {
+  const res = await apiRequest<Holiday>(API_ENDPOINTS.HOLIDAYS.byId(id), {
+    method: "PUT",
     body: JSON.stringify(data),
   });
   return res.data;
