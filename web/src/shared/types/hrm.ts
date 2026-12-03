@@ -246,6 +246,7 @@ export interface MyCalendarCell {
   adjustedByName?: string;
   adjustReason?: string;
   note?: string;
+  personalNote?: string;
 }
 
 export interface MyCalendarSummary {

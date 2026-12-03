@@ -4,6 +4,7 @@ import { paginate, parsePagination } from '../shared/pagination';
 import {
   getTimesheetReport,
   getMyAttendanceCalendar,
+  upsertMyCalendarNote,
   adjustAttendanceRecord,
   createManualAttendance,
 } from '../services/timesheet';
@@ -24,6 +25,11 @@ export const getTimesheetHandler = handle(async (req, ctx) => {
 export const getMyCalendarHandler = handle(async (req, ctx) => {
   const data = await getMyAttendanceCalendar(ctx.user, req.query);
   return ok(data);
+});
+
+export const putMyCalendarNoteHandler = handle(async (req, ctx) => {
+  const data = await upsertMyCalendarNote(ctx.user, req.body || {});
+  return ok(data, { message: data.note ? 'Đã lưu ghi chú cá nhân' : 'Đã xóa ghi chú cá nhân' });
 });
 
 export const patchAttendanceHandler = handle(async (req, ctx) => {

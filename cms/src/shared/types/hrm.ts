@@ -405,6 +405,7 @@ export interface MyCalendarCell {
   lateApproved?: boolean;
   leaveRequests?: MyCalendarLeave[];
   note?: string;
+  personalNote?: string;
 }
 
 export type MyCalendarSummary = TimesheetSummary;

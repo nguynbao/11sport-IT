@@ -212,6 +212,27 @@ describe('Bảng công tháng (Timesheet), Điều chỉnh giờ công & Chấm 
       expect(tCell.leaveRequests.some((l: any) => l.type === 'EARLY' && l.status === 'PENDING')).toBe(true);
     }
 
+    // Ghi chú cá nhân: lưu, đọc lại trên my-calendar và xóa khi gửi chuỗi rỗng
+    const saveNote = await request(app)
+      .put('/api/v1/attendance/my-calendar/note')
+      .set('Authorization', `Bearer ${mktToken}`)
+      .send({ date: otDate, note: 'Nhớ gửi báo cáo chiến dịch' });
+    expect(saveNote.status).toBe(200);
+    expect(saveNote.body.data.note).toBe('Nhớ gửi báo cáo chiến dịch');
+
+    const calWithNote = await request(app)
+      .get(`/api/v1/attendance/my-calendar?month=${d.getMonth() + 1}&year=${d.getFullYear()}`)
+      .set('Authorization', `Bearer ${mktToken}`);
+    expect(calWithNote.status).toBe(200);
+    expect(calWithNote.body.data.row.cells[otDate].personalNote).toBe('Nhớ gửi báo cáo chiến dịch');
+
+    const clearNote = await request(app)
+      .put('/api/v1/attendance/my-calendar/note')
+      .set('Authorization', `Bearer ${mktToken}`)
+      .send({ date: otDate, note: '' });
+    expect(clearNote.status).toBe(200);
+    expect(clearNote.body.data.note).toBe('');
+
     // Admin không có lịch công
     const adminLogin = await request(app).post('/api/v1/auth/login').send({ username: 'admin', password: 'admin123' });
     const adminRes = await request(app)

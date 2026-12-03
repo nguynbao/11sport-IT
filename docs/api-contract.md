@@ -983,6 +983,11 @@
   - Bổ sung `summary`: `overtimeDays`, `overtimeMinutes`, `pendingRequests`, `paidLeaveEntitled` (tổng số ngày phép có lương khả dụng tích lũy đến tháng đang xem = phép thử việc được cộng + phép các tháng chính thức - phép đã dùng các tháng trước), `paidLeaveFromProbation` (số ngày phép tích lũy từ giai đoạn thử việc: `0 | 1 | 2`), `paidLeaveTotalEarned` (tổng ngày phép tích lũy từ đầu), `paidLeaveUsedTotal` (tổng ngày phép đã dùng từ đầu), `paidLeaveUsed` (số ngày phép dùng trong tháng), `paidLeaveRemaining` (số ngày phép còn lại để dành sang tháng sau), `paidLeaveForfeited` (`0` vì ngày phép được cộng dồn để dành, không bị mất khi qua tháng mới), `salesOffEntitled` (`4` với khối `SALES`, `0` với khối `OFFICE`), `salesOffUsed`, `salesOffRemaining`.
   - `Cell.code = "PAID_LEAVE"`: nghỉ phép có lương đã duyệt → **+1 công/ngày** (cộng toàn bộ `paidLeaveUsed` trong tháng vào `paidUnits`).
   - Đi làm ngày lễ chính thức hiển thị nhãn **x4 lương** (100% lương ngày lễ + ≥ 300% lương làm việc ngày lễ).
+  - `Cell.personalNote` (string, tuỳ chọn): ghi chú công việc cá nhân của chính nhân viên cho ngày đó (chỉ chủ sở hữu xem được).
+
+- `PUT /api/v1/attendance/my-calendar/note` (Mọi nhân viên trừ `ADMIN` và `CEO`) — **Lưu / xóa ghi chú công việc cá nhân theo ngày trên Lịch công của tôi**
+  - Body: `{ "date": "2026-12-08", "note": "string (tối đa 1000 ký tự; truyền rỗng để xóa ghi chú)" }`
+  - Response: `{ "data": { "date": "2026-12-08", "note": "..." } }`.
 
 - `PATCH /api/v1/attendance/:id` (Role `CEO`, `HR` hoặc `ADMIN`) — **Điều chỉnh giờ công, Chuyển sang OFF/WFH & Xét duyệt tăng ca** (quên check-out, sai giờ, đổi hình thức làm việc trực tiếp/WFH, chuyển ngày đó thành ngày nghỉ OFF/PAID_LEAVE, xét duyệt check-out trễ của Sales hoặc giao tăng ca cho Văn phòng)
   - Body: `{ "checkIn"?: "08:30", "checkOut"?: "17:30", "shiftCode"?: "SHIFT_1|SHIFT_2|BOTH|OFF", "checkInType"?: "STANDARD|WFH", "offType"?: "OFF|PAID_LEAVE", "overtimeStatus"?: "NONE|PENDING|APPROVED|REJECTED", "overtimeApprovedMinutes"?: number, "reason": "string (bắt buộc)" }`

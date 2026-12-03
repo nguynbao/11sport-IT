@@ -46,6 +46,7 @@ export const API_ENDPOINTS = {
     CHECK_IN: "/attendance/check-in",
     CHECK_OUT: "/attendance/check-out",
     MY_CALENDAR: "/attendance/my-calendar",
+    MY_CALENDAR_NOTE: "/attendance/my-calendar/note",
   },
 
   LEAVE_REQUESTS: {

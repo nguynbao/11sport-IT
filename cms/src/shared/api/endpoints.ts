@@ -105,6 +105,7 @@ export const API_ENDPOINTS = {
     byId: (id: string) => `/attendance/${id}`,
     HISTORY: "/attendance/history",
     MY_CALENDAR: "/attendance/my-calendar",
+    MY_CALENDAR_NOTE: "/attendance/my-calendar/note",
     TIMESHEET: "/attendance/timesheet",
   },
 

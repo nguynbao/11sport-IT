@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "server/src/routes/attendanceTimesheet.ts": {
-    "mtime": 1796280689.961892,
-    "seen": 1796286162.9893382,
-    "ast_hash": "1e5aa58d31493a043cfaf853f2b058f9",
+    "mtime": 1796287856.6222923,
+    "seen": 1796288040.1507142,
+    "ast_hash": "1c1619cc42fe5d1904db4f8c12ed897c",
     "semantic_hash": ""
   },
   "server/src/routes/authStaff.ts": {
@@ -402,9 +402,9 @@
     "semantic_hash": ""
   },
   "server/tests/attendance-timesheet.test.ts": {
-    "mtime": 1795064452.6620803,
-    "seen": 1795330125.924717,
-    "ast_hash": "ee277722ff329dec08ac34904ede5a6e",
+    "mtime": 1796287989.0105193,
+    "seen": 1796288040.150944,
+    "ast_hash": "3ba071c621b8c9471b5571f18eeb5cfc",
     "semantic_hash": ""
   },
   "server/tests/cost-price.test.ts": {
@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "docs/api-contract.md": {
-    "mtime": 1796287228.5480807,
-    "seen": 1796287370.487363,
-    "ast_hash": "cadf82edd58b3df34525b5fe03de6d7d",
+    "mtime": 1796287815.7873113,
+    "seen": 1796288040.151629,
+    "ast_hash": "d21fa91ee6867eeeb801d1f5a289a025",
     "semantic_hash": ""
   },
   "docs/design/design-system.md": {
@@ -828,9 +828,9 @@
     "semantic_hash": ""
   },
   "server/src/controllers/attendanceTimesheet.controller.ts": {
-    "mtime": 1796280689.9453704,
-    "seen": 1796286162.989104,
-    "ast_hash": "4952ca5fb65dc2c27686b1a1c0ad6f6e",
+    "mtime": 1796287855.7323198,
+    "seen": 1796288040.150605,
+    "ast_hash": "8116fe988076f5d2c26a044f100cc7f7",
     "semantic_hash": ""
   },
   "server/src/controllers/authStaff.controller.ts": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "server/src/repositories/index.ts": {
-    "mtime": 1796280701.7852917,
-    "seen": 1796286162.989331,
-    "ast_hash": "b95f8d9a6e233a55bcc8f35cf2715c94",
+    "mtime": 1796287829.5869954,
+    "seen": 1796288040.15071,
+    "ast_hash": "eb60dcf9fce33468e3e568ad93b476ec",
     "semantic_hash": ""
   },
   "server/src/routes/index.ts": {
@@ -1026,9 +1026,9 @@
     "semantic_hash": ""
   },
   "server/scripts/routes-baseline.json": {
-    "mtime": 1796287339.8841226,
-    "seen": 1796287370.486421,
-    "ast_hash": "ba5ee398e6c394a5717a06354dddb589",
+    "mtime": 1796287990.2003965,
+    "seen": 1796288040.15059,
+    "ast_hash": "54edebaa5d169955b7ffd5bbfc422fa3",
     "semantic_hash": ""
   },
   "server/src/controllers/handover.controller.ts": {
@@ -1422,9 +1422,9 @@
     "semantic_hash": ""
   },
   "server/src/services/timesheet/index.ts": {
-    "mtime": 1796280690.0108075,
-    "seen": 1796286162.989722,
-    "ast_hash": "2046cf7b0e82e02e15223d16c3848160",
+    "mtime": 1796287853.584045,
+    "seen": 1796288040.1508968,
+    "ast_hash": "7855a7b6859ef3747ec9f6fa853f018e",
     "semantic_hash": ""
   },
   "server/src/services/timesheet/manualAttendance.service.ts": {
@@ -1434,9 +1434,9 @@
     "semantic_hash": ""
   },
   "server/src/services/timesheet/timesheet.queries.ts": {
-    "mtime": 1796285915.0365517,
-    "seen": 1796286162.9897301,
-    "ast_hash": "7c6da8729ca498d8c1bde2121ac6f47a",
+    "mtime": 1796287852.804439,
+    "seen": 1796288040.150901,
+    "ast_hash": "ece37d1920a2f6cacf3f4926a885785d",
     "semantic_hash": ""
   },
   "server/src/services/timesheet/timesheet.rules.ts": {
@@ -1626,9 +1626,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/api.ts": {
-    "mtime": 1796287277.089444,
-    "seen": 1796287370.485997,
-    "ast_hash": "f387d13a93fabcb03b662a45b8ae146a",
+    "mtime": 1796287966.325283,
+    "seen": 1796288040.1501591,
+    "ast_hash": "7a0e12c6b5de9938e73248da97e083e9",
     "semantic_hash": ""
   },
   "cms/src/features/catalog/api.ts": {
@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/MyAttendanceCalendar.tsx": {
-    "mtime": 1796280689.7631838,
-    "seen": 1796286162.988134,
-    "ast_hash": "1d298f08d3d8977196653e01ff245fcf",
+    "mtime": 1796287971.989944,
+    "seen": 1796288040.150175,
+    "ast_hash": "0931b048aa5066e2b22870f8d6ed2e93",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/index.ts": {
@@ -2376,9 +2376,9 @@
     "semantic_hash": ""
   },
   "cms/src/shared/types/hrm.ts": {
-    "mtime": 1796285945.469714,
-    "seen": 1796286162.9888809,
-    "ast_hash": "8e8bcc9a70f8345162da0c8c1249cd83",
+    "mtime": 1796287964.5405376,
+    "seen": 1796288040.150501,
+    "ast_hash": "21e16a20f913c718d04ffaf6e8e3f593",
     "semantic_hash": ""
   },
   "cms/src/shared/types/orders.ts": {
@@ -2646,9 +2646,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/MyCalendarSubViews.tsx": {
-    "mtime": 1796287078.2579525,
-    "seen": 1796287370.486016,
-    "ast_hash": "3d97ae9b0616c581318d0d8d64a2accb",
+    "mtime": 1796287970.9409955,
+    "seen": 1796288040.150177,
+    "ast_hash": "224757532f15f44e39011757c44cb1e4",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/hooks/useAttendanceTimesheet.ts": {
@@ -2838,9 +2838,9 @@
     "semantic_hash": ""
   },
   "cms/src/shared/api/endpoints.ts": {
-    "mtime": 1796280701.739552,
-    "seen": 1796286162.9887922,
-    "ast_hash": "4c88e6e4ae0759d8b8f2d94a541a3016",
+    "mtime": 1796287965.3212597,
+    "seen": 1796288040.150458,
+    "ast_hash": "70bd43a168bf3d5f676c7ee97a9dbb56",
     "semantic_hash": ""
   },
   "server/src/shared/pagination.ts": {
@@ -2940,9 +2940,9 @@
     "semantic_hash": ""
   },
   "web/src/features/attendance/api.ts": {
-    "mtime": 1796280690.0430074,
-    "seen": 1796286162.9900281,
-    "ast_hash": "5259a4f941505c68ca81fa033a2c47a7",
+    "mtime": 1796287915.9646218,
+    "seen": 1796288040.151055,
+    "ast_hash": "b95070430f65e037ecc1baff0c9abd4c",
     "semantic_hash": ""
   },
   "web/src/features/leave/api.ts": {
@@ -2970,9 +2970,9 @@
     "semantic_hash": ""
   },
   "web/src/shared/api/endpoints.ts": {
-    "mtime": 1796280701.8061762,
-    "seen": 1796286162.991005,
-    "ast_hash": "778bd3a108323859dda3bd453c2654bf",
+    "mtime": 1796287914.9343274,
+    "seen": 1796288040.151437,
+    "ast_hash": "770aac739272f179e561c90e14a4cb8d",
     "semantic_hash": ""
   },
   "web/src/shared/api/errors.ts": {
@@ -3006,9 +3006,9 @@
     "semantic_hash": ""
   },
   "web/src/shared/types/hrm.ts": {
-    "mtime": 1796286044.2680793,
-    "seen": 1796286162.991076,
-    "ast_hash": "e25fa4c2976b13172a0c5461b1727dc1",
+    "mtime": 1796287913.9324095,
+    "seen": 1796288040.151474,
+    "ast_hash": "84d0f1689df50fc89324318d3d5a15f2",
     "semantic_hash": ""
   },
   "web/src/shared/types/index.ts": {
@@ -3174,9 +3174,9 @@
     "semantic_hash": ""
   },
   "web/src/features/attendance/components/MyAttendanceCalendar.tsx": {
-    "mtime": 1796280690.0459993,
-    "seen": 1796286162.990051,
-    "ast_hash": "ac975bbec2433cff2e40e20623530c75",
+    "mtime": 1796287919.1854799,
+    "seen": 1796288040.1510668,
+    "ast_hash": "ad9e1d6bf37551c878d0dc8182cbf487",
     "semantic_hash": ""
   },
   "web/src/features/attendance/index.ts": {
@@ -3480,15 +3480,15 @@
     "semantic_hash": ""
   },
   "web/src/features/attendance/components/MyCalendarDayCell.tsx": {
-    "mtime": 1796286554.2071195,
-    "seen": 1796287370.4868648,
-    "ast_hash": "5b34b428100f99d603ab85314d37ada6",
+    "mtime": 1796287920.167618,
+    "seen": 1796288040.151068,
+    "ast_hash": "6959ce560693465846ccab2a18568337",
     "semantic_hash": ""
   },
   "web/src/features/attendance/components/MyCalendarDayModal.tsx": {
-    "mtime": 1796287058.2599397,
-    "seen": 1796287370.486867,
-    "ast_hash": "449afa86a649a233f4ad37dd0b1f736b",
+    "mtime": 1796287923.710203,
+    "seen": 1796288040.1510699,
+    "ast_hash": "68b9910f772dc828eec12c10f9ddf8c8",
     "semantic_hash": ""
   },
   "web/src/features/attendance/components/MyCalendarGrid.tsx": {
@@ -3552,9 +3552,9 @@
     "semantic_hash": ""
   },
   "web/src/features/attendance/hooks/useMyAttendanceCalendar.ts": {
-    "mtime": 1796280690.0518928,
-    "seen": 1796286162.990175,
-    "ast_hash": "a1badb8de50d0c81e8baa42edb01f437",
+    "mtime": 1796287916.895978,
+    "seen": 1796288040.151092,
+    "ast_hash": "705b43b267ed9661dd77453acbd3664c",
     "semantic_hash": ""
   },
   "web/src/features/attendance/myCalendar.constants.ts": {
@@ -4827,6 +4827,12 @@
     "mtime": 1796280701.7437606,
     "seen": 1796286162.991582,
     "ast_hash": "fdb531a00f0fb18ec6538354d00d76ff",
+    "semantic_hash": ""
+  },
+  "server/src/models/PersonalCalendarNote.ts": {
+    "mtime": 1796287828.0041165,
+    "seen": 1796288040.15069,
+    "ast_hash": "33f4d87f73d8e38ec40c4b06ec2fcc8a",
     "semantic_hash": ""
   },
   "cms/package-lock.json": {

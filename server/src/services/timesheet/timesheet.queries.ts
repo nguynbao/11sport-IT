@@ -2,6 +2,7 @@ import {
   attendanceRepo,
   holidayRepo,
   leaveRequestRepo,
+  personalNoteRepo,
   shiftAssignmentRepo,
   staffRepo,
 } from "../../repositories";
@@ -544,8 +545,19 @@ export async function getMyAttendanceCalendar(user: any, query: any) {
     );
   }
   const { month, year } = parseMonthYear(query);
-  const data = await buildTimesheet({ month, year, staffIdFilter: String(user.userId) });
+  const [data, personalNotes] = await Promise.all([
+    buildTimesheet({ month, year, staffIdFilter: String(user.userId) }),
+    personalNoteRepo.find({ staffId: user.userId }),
+  ]);
   const row = data.rows[0] || null;
+  if (row?.cells) {
+    const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`;
+    for (const n of personalNotes as any[]) {
+      if (String(n.date || '').startsWith(monthPrefix) && row.cells[n.date]) {
+        row.cells[n.date].personalNote = n.note || '';
+      }
+    }
+  }
   const effectiveDepartment = row?.department || (user.role === 'SALES' ? 'SALES' : 'OFFICE');
   return {
     month: data.month,
@@ -563,5 +575,39 @@ export async function getMyAttendanceCalendar(user: any, query: any) {
       holidayWorkPayMultiplier: 4,
     },
   };
+}
+
+export async function upsertMyCalendarNote(user: any, body: { date?: unknown; note?: unknown }) {
+  if (!user) throw new ApiError(401, 'UNAUTHORIZED', 'Vui lòng đăng nhập');
+  if (user.role === 'ADMIN' || user.role === 'CEO') {
+    throw new ApiError(
+      400,
+      'ADMIN_NO_ATTENDANCE',
+      'Tài khoản Quản trị viên (ADMIN/CEO) không có lịch công cá nhân'
+    );
+  }
+  const date = String(body?.date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Ngày không hợp lệ (định dạng YYYY-MM-DD)');
+  }
+  const note = String(body?.note ?? '').trim();
+  if (note.length > 1000) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Ghi chú cá nhân tối đa 1000 ký tự');
+  }
+
+  const existing = await personalNoteRepo.findOne({ staffId: user.userId, date });
+  if (!note) {
+    if (existing) {
+      await personalNoteRepo.deleteById(existing._id);
+    }
+    return { date, note: '' };
+  }
+
+  if (existing) {
+    await personalNoteRepo.updateById(existing._id, { note });
+  } else {
+    await personalNoteRepo.create({ staffId: user.userId, date, note });
+  }
+  return { date, note };
 }
 

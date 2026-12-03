@@ -106,6 +106,14 @@ export function DayCell({
             {day.holiday!.name}
           </div>
         )}
+        {cell.personalNote && (
+          <div
+            className="text-[9px] font-medium text-slate-700 dark:text-slate-300 truncate"
+            title={`Ghi chú cá nhân: ${cell.personalNote}`}
+          >
+            📝 {cell.personalNote}
+          </div>
+        )}
         <div className="flex flex-wrap gap-0.5">
           {!!cell.overtimeMinutes && (
             <span className="px-1 rounded bg-[#4F46E5] text-white text-[9px] font-black">
