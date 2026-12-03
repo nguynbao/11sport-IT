@@ -108,6 +108,8 @@
   "POST /staff/parse-import-file",
   "POST /wise/quote",
   "PUT /attendance/config",
+  "PUT /attendance/my-calendar/note",
+  "PUT /holidays/:id",
   "PUT /imports/:id",
   "PUT /orders/:id",
   "PUT /shifts/assign",

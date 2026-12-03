@@ -1,9 +1,9 @@
 
 import { fetchLeaveRequests,reviewLeaveRequestApi } from "@/features/leave";
 import { fetchShiftSchedule } from "@/features/shifts";
-import { Holiday,LeaveRequest,StaffUser } from "@/shared/types";
+import { Holiday,HolidayType,LeaveRequest,StaffUser } from "@/shared/types";
 import React,{ useEffect,useState } from "react";
-import { createHolidayApi,deleteHolidayApi,fetchHolidays,syncVietnamHolidaysApi } from "../api";
+import { createHolidayApi,deleteHolidayApi,fetchHolidays,syncVietnamHolidaysApi,updateHolidayApi } from "../api";
 
 
 
@@ -17,7 +17,13 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
   const [holidayDate, setHolidayDate] = useState("");
   const [holidayName, setHolidayName] = useState("");
   const [holidayNote, setHolidayNote] = useState("");
-  const [holidayIsOfficial, setHolidayIsOfficial] = useState<boolean>(true);
+  const [holidayType, setHolidayType] = useState<HolidayType>("OFFICIAL");
+  const [editingHolidayId, setEditingHolidayId] = useState<string | null>(null);
+  // Đang sửa nhắc nhở đứng riêng (không phải lễ / sự kiện)
+  const [editingReminderOnly, setEditingReminderOnly] = useState(false);
+  // Nhắc nhở CON gắn vào ngày lễ / sự kiện đang sửa
+  const [reminderTitle, setReminderTitle] = useState("");
+  const [reminderNote, setReminderNote] = useState("");
   const [showAddHolidayModal, setShowAddHolidayModal] = useState(false);
   const [holidayLoading, setHolidayLoading] = useState(false);
   const [syncingVn, setSyncingVn] = useState(false);
@@ -136,26 +142,82 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
     setCalendarMonth(now.getMonth());
   };
 
+  const openCreateHolidayModal = (dateStr?: string) => {
+    setEditingHolidayId(null);
+    setHolidayDate(
+      dateStr || `${calendarYear}-${String(calendarMonth + 1).padStart(2, "0")}-01`
+    );
+    setHolidayName("");
+    setHolidayNote("");
+    setHolidayType("OFFICIAL");
+    setEditingReminderOnly(false);
+    setReminderTitle("");
+    setReminderNote("");
+    setShowAddHolidayModal(true);
+  };
+
+  const openEditHolidayModal = (h: Holiday) => {
+    const type = getHolidayType(h);
+    setEditingHolidayId(h._id);
+    setEditingReminderOnly(type === "REMINDER");
+    setHolidayDate(h.date);
+    setHolidayName(h.name || "");
+    setHolidayNote(h.note || "");
+    setHolidayType(type);
+    setReminderTitle(h.reminder?.title || "");
+    setReminderNote(h.reminder?.note || "");
+    setShowAddHolidayModal(true);
+  };
+
   const handleCreateHoliday = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!holidayDate || !holidayName) return;
     setHolidayLoading(true);
     try {
-      await createHolidayApi({
+      const payload = {
         date: holidayDate,
         name: holidayName,
         note: holidayNote,
-        isOfficialDayOff: holidayIsOfficial,
-      });
-      showToast("Đã thêm ngày lễ mới thành công");
+        type: holidayType,
+        isOfficialDayOff: holidayType === "OFFICIAL",
+      };
+      if (editingHolidayId) {
+        // Lễ / sự kiện: kèm nhắc nhở con (rỗng = xóa). Nhắc nhở đứng riêng: chỉ sửa tiêu đề / nội dung.
+        const hasReminder = Boolean(reminderTitle.trim() || reminderNote.trim());
+        await updateHolidayApi(
+          editingHolidayId,
+          editingReminderOnly
+            ? payload
+            : {
+                ...payload,
+                reminder: hasReminder
+                  ? { title: reminderTitle.trim(), note: reminderNote.trim() }
+                  : null,
+              }
+        );
+        showToast("Đã cập nhật thành công");
+      } else {
+        await createHolidayApi(payload);
+        showToast(
+          holidayType === "REMINDER"
+            ? holidayOnSelectedDate && holidayOnSelectedDate.type !== "REMINDER"
+              ? "Đã gắn nhắc nhở vào ngày lễ / sự kiện"
+              : "Đã thêm nhắc nhở mới thành công"
+            : "Đã thêm ngày lễ mới thành công"
+        );
+      }
       setShowAddHolidayModal(false);
+      setEditingHolidayId(null);
+      setEditingReminderOnly(false);
+      setReminderTitle("");
+      setReminderNote("");
       setHolidayDate("");
       setHolidayName("");
       setHolidayNote("");
-      setHolidayIsOfficial(true);
+      setHolidayType("OFFICIAL");
       loadHolidays(calendarYear);
     } catch (err: any) {
-      alert(err.message || "Lỗi tạo ngày lễ");
+      alert(err.message || "Lỗi lưu thông tin");
     } finally {
       setHolidayLoading(false);
     }
@@ -254,26 +316,32 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
     [holidays, calendarYear]
   );
 
-  // Kiểm tra chính xác Ngày Nghỉ Lễ Chính Thức (được tăng lương) vs Lễ Sự Kiện / Kỷ Niệm (không tăng lương)
-  const checkIsOfficialHoliday = (h?: Holiday): boolean => {
-    if (!h) return false;
-    const mmdd = h.date.slice(5);
-    const eventMmdd = ["03-08", "06-01", "10-20", "11-20", "12-24", "12-25", "02-14"];
-    if (eventMmdd.includes(mmdd)) return false;
-    if (/nguyên tiêu|vu lan|trung thu|phụ nữ|nhà giáo|thiếu nhi|giáng sinh|noel/i.test(h.name)) {
-      return false;
-    }
-    if (typeof h.isOfficialDayOff === "boolean") {
-      return h.isOfficialDayOff;
-    }
-    return true;
+  // Loại hiển thị: server luôn trả `type` đã lưu (HR chọn); chỉ suy từ isOfficialDayOff khi thiếu
+  const getHolidayType = (h?: Holiday): HolidayType => {
+    if (!h) return "OFFICIAL";
+    return h.type ?? (h.isOfficialDayOff === false ? "EVENT" : "OFFICIAL");
   };
 
   const officialCountInYear = React.useMemo(
-    () => currentYearHolidays.filter((h) => checkIsOfficialHoliday(h)).length,
+    () => currentYearHolidays.filter((h) => getHolidayType(h) === "OFFICIAL").length,
     [currentYearHolidays]
   );
-  const eventCountInYear = currentYearHolidays.length - officialCountInYear;
+  const eventCountInYear = React.useMemo(
+    () => currentYearHolidays.filter((h) => getHolidayType(h) === "EVENT").length,
+    [currentYearHolidays]
+  );
+  // Đếm cả nhắc nhở đứng riêng lẫn nhắc nhở con gắn vào lễ / sự kiện
+  const reminderCountInYear = React.useMemo(
+    () =>
+      currentYearHolidays.filter((h) => getHolidayType(h) === "REMINDER" || Boolean(h.reminder)).length,
+    [currentYearHolidays]
+  );
+
+  // Mục đang có ở ngày được chọn trong popup (để gợi ý: nhắc nhở sẽ được gắn vào ngày lễ / sự kiện)
+  const holidayOnSelectedDate = React.useMemo(
+    () => holidays.find((h) => h.date === holidayDate),
+    [holidays, holidayDate]
+  );
 
 
   return {
@@ -286,8 +354,17 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
     setHolidayName,
     holidayNote,
     setHolidayNote,
-    holidayIsOfficial,
-    setHolidayIsOfficial,
+    holidayType,
+    setHolidayType,
+    editingHolidayId,
+    editingReminderOnly,
+    reminderTitle,
+    setReminderTitle,
+    reminderNote,
+    setReminderNote,
+    holidayOnSelectedDate,
+    openCreateHolidayModal,
+    openEditHolidayModal,
     showAddHolidayModal,
     setShowAddHolidayModal,
     holidayLoading,
@@ -316,9 +393,10 @@ export function useHrmAttendance({ currentUser }: { currentUser: StaffUser | nul
     calendarCells,
     currentMonthHolidays,
     currentYearHolidays,
-    checkIsOfficialHoliday,
+    getHolidayType,
     officialCountInYear,
     eventCountInYear,
+    reminderCountInYear,
   };
 }
 

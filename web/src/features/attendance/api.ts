@@ -67,6 +67,20 @@ export async function fetchMyCalendarApi(month: number, year: number): Promise<M
   return res.data;
 }
 
+export async function saveMyCalendarNoteApi(
+  date: string,
+  note: string
+): Promise<{ date: string; note: string }> {
+  const res = await apiRequest<{ date: string; note: string }>(
+    API_ENDPOINTS.ATTENDANCE.MY_CALENDAR_NOTE,
+    {
+      method: "PUT",
+      body: JSON.stringify({ date, note }),
+    }
+  );
+  return res.data;
+}
+
 export async function submitShiftPreferencesApi(data: {
   weekStart: string;
   preferences: Array<{

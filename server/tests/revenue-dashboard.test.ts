@@ -389,14 +389,14 @@ describe('GĐ2 & GĐ4: Chuẩn hóa chỉ số Dashboard Doanh thu (D1–D4) & T
       });
     expect(calcRes.status).toBe(200);
     expect(calcRes.body.data.returnSubtotal).toBe(412500); // AC-09
-    expect(calcRes.body.data.refundedCardFee).toBe(7425);
-    expect(calcRes.body.data.returnTotal).toBe(419925);
+    expect(calcRes.body.data.refundedCardFee).toBe(0); // ĐỔI HÀNG không hoàn phí quẹt thẻ
+    expect(calcRes.body.data.returnTotal).toBe(412500);
     expect(calcRes.body.data.exchangeTotal).toBe(200000);
-    expect(calcRes.body.data.netDifference).toBe(-219925);
-    expect(calcRes.body.data.refundAmount).toBe(219925);
+    expect(calcRes.body.data.netDifference).toBe(-212500);
+    expect(calcRes.body.data.refundAmount).toBe(212500);
     expect(calcRes.body.data.debtBefore).toBe(200000);
     expect(calcRes.body.data.debtReduction).toBe(200000);
-    expect(calcRes.body.data.cashRefund).toBe(19925);
+    expect(calcRes.body.data.cashRefund).toBe(12500);
     expect(calcRes.body.data.debtAfter).toBe(0);
     expect(calcRes.body.data.debtStatusAfter).toBe('SETTLED');
 
@@ -413,12 +413,12 @@ describe('GĐ2 & GĐ4: Chuẩn hóa chỉ số Dashboard Doanh thu (D1–D4) & T
       });
     expect(r01Res.status).toBe(201);
     expect(r01Res.body.data.debtReduction).toBe(200000);
-    expect(r01Res.body.data.cashRefund).toBe(19925);
+    expect(r01Res.body.data.cashRefund).toBe(12500);
     expect(r01Res.body.data.debtAfter).toBe(0);
     expect(r01Res.body.data.debtStatusAfter).toBe('SETTLED');
     expect(r01Res.body.data.order.debtAmount).toBe(0);
     expect(r01Res.body.data.order.debtStatus).toBe('SETTLED');
-    expect(r01Res.body.data.order.paidAmount).toBe(899875); // 819.800 lúc mua + 100.000 thu nợ - 19.925 hoàn tiền mặt
+    expect(r01Res.body.data.order.paidAmount).toBe(907300); // 819.800 lúc mua + 100.000 thu nợ - 12.500 hoàn tiền mặt
     expect(r01Res.body.data.order.debtAdjustments.length).toBe(1);
     expect(r01Res.body.data.order.debtAdjustments[0].amount).toBe(200000);
 
@@ -441,8 +441,8 @@ describe('GĐ2 & GĐ4: Chuẩn hóa chỉ số Dashboard Doanh thu (D1–D4) & T
     expect(s.exchangeGoodsTotal).toBe(200000);
     expect(s.netRevenue).toBe(1087500);
     expect(s.cardFeeCollected).toBe(19800);
-    expect(s.cardFeeRefunded).toBe(7425);
-    expect(s.cardFeeNet).toBe(12375);
+    expect(s.cardFeeRefunded).toBe(0); // đổi hàng không hoàn phí thẻ
+    expect(s.cardFeeNet).toBe(19800);
     expect(s.salesCogs).toBe(520000);
     expect(s.giftCogs).toBe(0);
     expect(s.giftRetailValue).toBe(0);
@@ -483,8 +483,8 @@ describe('GĐ2 & GĐ4: Chuẩn hóa chỉ số Dashboard Doanh thu (D1–D4) & T
     expect(dmSum.totalInitialDebt).toBe(
       dmSum.totalCollectedDebt + dmSum.totalReducedByReturn + dmSum.totalOutstandingDebt
     );
-    expect(dash.debtManagement.orders[0].paidAmount).toBe(899875);
-    expect(dash.debtManagement.customers[0].totalPaidAmount).toBe(899875);
+    expect(dash.debtManagement.orders[0].paidAmount).toBe(907300);
+    expect(dash.debtManagement.customers[0].totalPaidAmount).toBe(907300);
 
     // Chặn thu nợ tiếp khi nợ đã giảm về 0 (Biên 12)
     const dpAfterSettled = await request(app)
@@ -651,7 +651,8 @@ describe('GĐ2 & GĐ4: Chuẩn hóa chỉ số Dashboard Doanh thu (D1–D4) & T
     ).body.data.returnExchange;
 
     expect(rPart1.returnSubtotal + rPart2.returnSubtotal).toBe(800000);
-    expect(rPart1.refundedCardFee + rPart2.refundedCardFee).toBe(oddOrd.cardFee);
+    // Cả 2 phiếu đều là ĐỔI HÀNG => không hoàn phí quẹt thẻ
+    expect(rPart1.refundedCardFee + rPart2.refundedCardFee).toBe(0);
 
     // Q3: Mô phỏng đơn cũ thiếu unitCost -> cogsEstimated = true
     await orderRepo.updateById(oddOrd._id, {

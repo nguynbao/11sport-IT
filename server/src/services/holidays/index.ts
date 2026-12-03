@@ -5,5 +5,6 @@ export {
   listHolidays,
   syncVietnamHolidays,
   createHoliday,
+  updateHolidayById,
   deleteHolidayById,
 } from './holidays.service';

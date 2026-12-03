@@ -431,7 +431,7 @@
       - Khi trả `take` đơn vị trên tổng `quantity_i` của dòng `i`: thành tiền hoàn của phần trả = `round(take / quantity_i * N_i)`, lần trả cuối cùng của dòng `i` nhận toàn bộ phần `N_i` còn lại chưa hoàn (đảm bảo khi trả hết đơn thì `Σ returnSubtotal = S - B = afterBillDiscount` khớp 100%).
       - `returnSubtotal`: tổng tiền hàng thuần (`N_i` phần trả) của các sản phẩm trả lại (`sum(lineTotal)` của `returnItems`).
       - Mỗi dòng `returnItems[]` lưu thêm `unitCost` (lấy `originalLine.unitCost ?? product.costPrice`); mỗi dòng `exchangeItems[]` lưu thêm `unitCost` (`product.costPrice` tại thời điểm đổi).
-      - `refundedCardFee`: nếu đơn gốc thanh toán bằng thẻ có thu phí (`order.cardFee > 0`), hoàn lại phí thẻ cho khách theo tỷ lệ giá trị hàng trả trên `afterBillDiscount` (`S - B`, tương đương tỷ lệ trên `subtotal`), hoặc hoàn trọn vẹn toàn bộ phần phí thẻ còn lại của đơn khi tất cả các dòng hàng có giá trị trong đơn đã được trả hết, đảm bảo tổng phí thẻ hoàn qua các lần không vượt quá `order.cardFee`. Nếu đơn gốc không thu phí thẻ thì `refundedCardFee = 0`.
+      - `refundedCardFee`: nếu đơn gốc thanh toán bằng thẻ có thu phí (`order.cardFee > 0`), hoàn lại phí thẻ cho khách theo tỷ lệ giá trị hàng trả trên `afterBillDiscount` (`S - B`, tương đương tỷ lệ trên `subtotal`), hoặc hoàn trọn vẹn toàn bộ phần phí thẻ còn lại của đơn khi tất cả các dòng hàng có giá trị trong đơn đã được trả hết, đảm bảo tổng phí thẻ hoàn qua các lần không vượt quá `order.cardFee`. Nếu đơn gốc không thu phí thẻ thì `refundedCardFee = 0`. **Chỉ hoàn phí thẻ khi giao dịch là TRẢ HÀNG (`type = "RETURN"`, không có `exchangeItems`); khi ĐỔI HÀNG (`type = "EXCHANGE"` hoặc có `exchangeItems`) thì `refundedCardFee = 0` — đổi hàng không hoàn phí quẹt thẻ.**
       - `returnTotal = returnSubtotal + refundedCardFee`.
       - `netDifference = exchangeTotal - returnTotal` (dương: khách trả thêm `additionalCharge` thu ngay tại quầy không cộng vào nợ; âm: tổng nghĩa vụ hoàn cho khách `refundAmount = |netDifference|`).
       - **Quy tắc đổi lên giá trị theo giá niêm yết (`EXCHANGE_DOWNGRADE_NOT_ALLOWED`)**:
@@ -983,6 +983,11 @@
   - Bổ sung `summary`: `overtimeDays`, `overtimeMinutes`, `pendingRequests`, `paidLeaveEntitled` (tổng số ngày phép có lương khả dụng tích lũy đến tháng đang xem = phép thử việc được cộng + phép các tháng chính thức - phép đã dùng các tháng trước), `paidLeaveFromProbation` (số ngày phép tích lũy từ giai đoạn thử việc: `0 | 1 | 2`), `paidLeaveTotalEarned` (tổng ngày phép tích lũy từ đầu), `paidLeaveUsedTotal` (tổng ngày phép đã dùng từ đầu), `paidLeaveUsed` (số ngày phép dùng trong tháng), `paidLeaveRemaining` (số ngày phép còn lại để dành sang tháng sau), `paidLeaveForfeited` (`0` vì ngày phép được cộng dồn để dành, không bị mất khi qua tháng mới), `salesOffEntitled` (`4` với khối `SALES`, `0` với khối `OFFICE`), `salesOffUsed`, `salesOffRemaining`.
   - `Cell.code = "PAID_LEAVE"`: nghỉ phép có lương đã duyệt → **+1 công/ngày** (cộng toàn bộ `paidLeaveUsed` trong tháng vào `paidUnits`).
   - Đi làm ngày lễ chính thức hiển thị nhãn **x4 lương** (100% lương ngày lễ + ≥ 300% lương làm việc ngày lễ).
+  - `Cell.personalNote` (string, tuỳ chọn): ghi chú công việc cá nhân của chính nhân viên cho ngày đó (chỉ chủ sở hữu xem được).
+
+- `PUT /api/v1/attendance/my-calendar/note` (Mọi nhân viên trừ `ADMIN` và `CEO`) — **Lưu / xóa ghi chú công việc cá nhân theo ngày trên Lịch công của tôi**
+  - Body: `{ "date": "2026-12-08", "note": "string (tối đa 1000 ký tự; truyền rỗng để xóa ghi chú)" }`
+  - Response: `{ "data": { "date": "2026-12-08", "note": "..." } }`.
 
 - `PATCH /api/v1/attendance/:id` (Role `CEO`, `HR` hoặc `ADMIN`) — **Điều chỉnh giờ công, Chuyển sang OFF/WFH & Xét duyệt tăng ca** (quên check-out, sai giờ, đổi hình thức làm việc trực tiếp/WFH, chuyển ngày đó thành ngày nghỉ OFF/PAID_LEAVE, xét duyệt check-out trễ của Sales hoặc giao tăng ca cho Văn phòng)
   - Body: `{ "checkIn"?: "08:30", "checkOut"?: "17:30", "shiftCode"?: "SHIFT_1|SHIFT_2|BOTH|OFF", "checkInType"?: "STANDARD|WFH", "offType"?: "OFF|PAID_LEAVE", "overtimeStatus"?: "NONE|PENDING|APPROVED|REJECTED", "overtimeApprovedMinutes"?: number, "reason": "string (bắt buộc)" }`
@@ -1138,15 +1143,33 @@
 - `DELETE /api/v1/shifts/handover/:id` (Role `ADMIN`)
   - Admin xóa phiếu bàn giao ca bị lập nhầm trên CMS.
 
-#### D. Cấu hình Ngày Lễ (`/holidays`)
+#### D. Cấu hình Ngày Lễ, Sự kiện & Nhắc Nhở (`/holidays`)
+- Mỗi ngày (`date`) có tối đa **1 mục chính** (lễ chính thức / sự kiện **hoặc** nhắc nhở đứng riêng). **Nhắc nhở là phần con có thể gắn vào mục lễ / sự kiện của ngày đó**; ở ngày không có lễ / sự kiện vẫn có thể thêm nhắc nhở đứng riêng.
 - `GET /api/v1/holidays`
   - Query: `?year=2026` (mặc định năm hiện tại).
-  - Trả về danh sách các ngày lễ trong năm (hợp nhất giữa các ngày lễ công ty trong DB và lịch lễ Việt Nam theo năm từ API công khai `Nager.Date` + bộ lịch Âm - Dương lịch Việt Nam: Tết Dương Lịch, Tết Nguyên Đán, Giỗ Tổ Hùng Vương 10/3 ÂL, 30/4, 1/5, Quốc Khánh 2/9 và các ngày lễ lớn tại Việt Nam).
+  - Trả về danh sách các ngày lễ, sự kiện và nhắc nhở trong năm (hợp nhất giữa dữ liệu công ty trong DB và lịch lễ Việt Nam theo năm từ API công khai `Nager.Date` + bộ lịch Âm - Dương lịch Việt Nam).
+  - Mỗi phần tử gồm: `{ _id, date, name, note?, type: "OFFICIAL" | "EVENT" | "REMINDER", isOfficialDayOff: boolean, lunarDate?, reminder: { title, note } | null }`.
+    - `OFFICIAL`: Nghỉ lễ chính thức (`isOfficialDayOff: true`, được tính tăng lương khi đi làm / nghỉ hưởng lương theo quy định).
+    - `EVENT`: Lễ sự kiện / Kỷ niệm (`isOfficialDayOff: false`, không tính tăng lương).
+    - `REMINDER`: Nhắc nhở **đứng riêng** (`isOfficialDayOff: false`, ngày làm việc bình thường — HR ghi chú/nhắc nhở truyền xuống nhân sự, không ảnh hưởng công/lương). `name` / `note` chính là tiêu đề / nội dung nhắc nhở; `reminder = null`.
+    - `reminder` (chỉ có ý nghĩa với `OFFICIAL` / `EVENT`): nhắc nhở **con** của ngày lễ / sự kiện, **không** làm thay đổi `type`, `isOfficialDayOff` hay công / lương của ngày đó.
 - `POST /api/v1/holidays/sync-vn` (Role `HR` hoặc `ADMIN`)
-  - Body: `{ "year": 2026 }` — Đồng bộ và lưu lịch ngày lễ Việt Nam của năm đó vào DB công ty.
+  - Body: `{ "year": 2026 }` — Đồng bộ và lưu lịch ngày lễ Việt Nam của năm đó vào DB công ty (lưu kèm `type`). Giữ nguyên nhắc nhở con đã gắn.
 - `POST /api/v1/holidays` (Role `HR` hoặc `ADMIN`)
-  - Body: `{ "date": "2026-01-01", "name": "Tết Dương Lịch", "note": "Nghỉ lễ toàn quốc" }`.
+  - Body: `{ "date": "2026-01-01", "name": "Tết Dương Lịch", "note": "Nghỉ lễ toàn quốc", "type": "OFFICIAL" | "EVENT" | "REMINDER", "isOfficialDayOff"?: boolean }`.
+  - Nếu không truyền `type`, mặc định suy từ `isOfficialDayOff` (`true` -> `"OFFICIAL"`, `false` -> `"EVENT"`). Nếu `type === "REMINDER"`, `isOfficialDayOff` luôn là `false`.
+  - `type = "REMINDER"` trên ngày **đã có lễ / sự kiện** (kể cả lễ mặc định VN chưa lưu DB): server **gắn vào ngày đó như nhắc nhở con** (`name` → `reminder.title`, `note` → `reminder.note`), **không** thay thế lễ / sự kiện. Nếu ngày đó đã có nhắc nhở con → `400 DUPLICATE_REMINDER` (dùng `PUT` để sửa).
+  - `type = "REMINDER"` trên ngày trống: tạo nhắc nhở đứng riêng. Trên ngày đã có nhắc nhở đứng riêng → `400 DUPLICATE_HOLIDAY`.
+  - `type = "OFFICIAL" | "EVENT"` trên ngày đang có nhắc nhở đứng riêng: nhắc nhở đó được **giữ lại làm nhắc nhở con** của lễ / sự kiện mới. Ngày đã có lễ / sự kiện lưu trong DB → `400 DUPLICATE_HOLIDAY`.
+- `PUT /api/v1/holidays/:id` (Role `HR` hoặc `ADMIN`)
+  - Body: `{ "date"?: "2026-01-01", "name"?: "...", "note"?: "...", "type"?: "OFFICIAL" | "EVENT" | "REMINDER", "isOfficialDayOff"?: boolean, "reminder"?: { "title": "...", "note": "..." } | null }`.
+  - Hỗ trợ sửa cả ngày lễ đã lưu trong DB lẫn ngày lễ mặc định VN (`id` dạng `vn-YYYY-MM-DD`, tự động lưu đè vào DB).
+  - `reminder`: đặt / cập nhật nhắc nhở con của lễ / sự kiện; `null` (hoặc `title` & `note` rỗng) để xóa. Không truyền thì giữ nguyên. Bị bỏ qua khi `type = "REMINDER"`.
+  - Không cho đổi lễ / sự kiện thành `REMINDER` (`400 VALIDATION_ERROR`) để tránh làm mất ngày lễ; muốn nhắc việc thì gắn nhắc nhở con.
+  - Dời `date` sang ngày đã có mục khác → `400 DUPLICATE_HOLIDAY`; dời ngày lễ VN thì ngày VN gốc được ẩn. Nhắc nhở con đi theo ngày lễ khi dời.
 - `DELETE /api/v1/holidays/:id` (Role `HR` hoặc `ADMIN`).
+  - Xóa lễ / sự kiện đang có nhắc nhở con: lễ / sự kiện bị xóa, nhắc nhở con **được giữ lại thành nhắc nhở đứng riêng** của ngày đó. Muốn xóa riêng nhắc nhở con dùng `PUT` với `reminder: null`.
+- Các endpoint khác trả thêm `holiday.reminder` trong `days[].holiday` của `GET /attendance/timesheet` và `GET /attendance/my-calendar`: `{ name, isOfficialDayOff, type, note, reminder: { title, note } | null }`.
 
 #### E. Kiểm tra Phiên bản Build trên Web & CMS (`GET /api/version`)
 - `GET /api/version` (Next.js App Router endpoint trên `web/` và `cms/`, header `Cache-Control: no-store, no-cache, must-revalidate`)

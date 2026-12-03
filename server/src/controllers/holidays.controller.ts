@@ -5,6 +5,7 @@ import {
   listHolidays,
   syncVietnamHolidays,
   createHoliday,
+  updateHolidayById,
   deleteHolidayById,
 } from '../services/holidays';
 
@@ -35,6 +36,12 @@ export const createHolidayHandler = handle(async (req, ctx) => {
   assertHolidayManager(ctx.user?.role, 'tạo ngày lễ');
   const createdHoliday = await createHoliday(req.body || {});
   return created(createdHoliday, { message: 'Thêm ngày lễ thành công' });
+});
+
+export const updateHolidayHandler = handle(async (req, ctx) => {
+  assertHolidayManager(ctx.user?.role, 'cập nhật ngày lễ');
+  const updatedHoliday = await updateHolidayById(req.params.id, req.body || {});
+  return ok(updatedHoliday, { message: 'Cập nhật thành công' });
 });
 
 export const deleteHolidayHandler = handle(async (req, ctx) => {

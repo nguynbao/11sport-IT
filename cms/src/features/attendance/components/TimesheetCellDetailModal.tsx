@@ -157,10 +157,20 @@ export function CellDetailModal({
               {WEEKDAY_SHORT[day.weekday]}, {dd}/{mm}/{yy}
               {day.holiday && (
                 <span
-                  className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold ${day.holiday.isOfficialDayOff ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"
-                    }`}
+                  className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                    day.holiday.isOfficialDayOff
+                      ? "bg-rose-100 text-rose-700"
+                      : day.holiday.type === "REMINDER"
+                        ? "bg-[#DCFCE7] text-[#15803D]"
+                        : "bg-[#CFFAFE] text-[#0E7490]"
+                  }`}
                 >
-                  {day.holiday.name}
+                  {day.holiday.type === "REMINDER" ? `Nhắc nhở: ${day.holiday.name}` : day.holiday.name}
+                </span>
+              )}
+              {day.holiday?.reminder && (
+                <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#DCFCE7] text-[#15803D]">
+                  🔔 {day.holiday.reminder.title || "Nhắc nhở"}
                 </span>
               )}
             </div>
