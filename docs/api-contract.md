@@ -3,7 +3,6 @@
 > **v5.0 (2026-11-17)**: Chuẩn hoá mã sản phẩm `CATE + BRAND + VERSION + MÀU + SIZE`, danh mục Thương hiệu (`/brands`), giá theo biến thể, `POST /products/preview-code`, `GET /products/lookup`. Xem **mục 2.19**.
 
 > Mọi thay đổi chạm API giữa `server/`, `web/`, và `cms/` bắt buộc phải cập nhật tài liệu này TRƯỚC khi code.
-
 ## 1. Quy ước chung
 - **Base URL**: `http://localhost:4000/api/v1`
 - **Định dạng tiền tệ**: Số nguyên (`integer`), đơn vị `VND` (không dùng số thực).
@@ -1420,3 +1419,39 @@
 #### L. Chuyển đổi dữ liệu cũ (chỉ DB local)
 - Migration `20261117000001-seed-brands-and-category-skucodes` (chạy cả prod, chỉ thêm dữ liệu): đặt `skuCode` cho Category, tạo Brand từ `KNOWN_BRANDS` + brand đang có trong sản phẩm, Brand hệ thống `NN`.
 - Script `npm run recode:products -- --dry-run` / `-- --apply <file.csv>` (`server/src/scripts/recodeProducts.ts`): **từ chối chạy** nếu `MONGODB_URI` không phải `127.0.0.1`/`localhost` hoặc là `mongodb+srv`.
+
+
+### 2.20 Ký gửi Vợt 2hand (`/consignment-rackets`) *(v5.1)*
+
+Dịch vụ **kết nối ký gửi** (thông tin tối giản: tên sản phẩm, thương hiệu, giá, tên + SĐT chủ, ghi chú): shop bán hộ vợt 2hand cho khách, **không thu phí/hoa hồng** — giá bán = đúng giá chủ muốn bán. Mỗi sản phẩm là **một bản ghi duy nhất** (không có số lượng). Chỉ bán tại cửa hàng; không đi qua giỏ hàng/đơn hàng POS. Giai đoạn 1 chưa có đối soát tiền (chỉ ghi nhận trạng thái `PAID_OUT`).
+
+**Phân quyền:** xem = `CEO`, `ADMIN`, `ACCOUNTANT`, `SALES`; tạo/sửa/đổi mọi trạng thái = `CEO`, `ADMIN`; **`SALES` (nhân viên Web) chỉ xem và đánh dấu `SOLD`** (các trạng thái khác → `403 FORBIDDEN`); xoá = `CEO`, `ADMIN` (chỉ khi `PENDING`). Giá & thông tin chủ ký gửi công khai nội bộ cho mọi vai trò trên.
+
+**Trạng thái (`status`) & chuyển hợp lệ**
+
+| Từ | Sang |
+|---|---|
+| `PENDING` (Chờ duyệt/nhập kho) | `ON_SALE`, `RETURNED` |
+| `ON_SALE` (Đang bán) | `RESERVED`, `SOLD`, `RETURNED` |
+| `RESERVED` (Đã đặt cọc/giữ) | `ON_SALE`, `SOLD` |
+| `SOLD` (Đã bán, chờ đối soát) | `PAID_OUT` |
+| `PAID_OUT`, `RETURNED` | — (trạng thái cuối) |
+
+"Còn hàng" = `ON_SALE`; `RESERVED` = đang giữ cho khách. Lỗi chuyển sai → `400 INVALID_STATUS_TRANSITION`.
+
+**Model `ConsignmentRacket`** (chỉ lưu các trường cần thiết, không có cân nặng/cỡ cán/tình trạng/hạn ký gửi)
+`code` (tự sinh `VT2H-0001`, duy nhất), `name` (tên sản phẩm), `brand` (thương hiệu), `price` (VND, >0), `ownerName`, `ownerPhone`, `note`, `status`, `reservedFor` {`name`,`phone`,`deposit`}, `soldAt`, `paidOutAt`, `history[]` {`from`,`to`,`at`,`by`,`byName`,`note`}, `createdBy`, `createdByName`, `createdAt`, `updatedAt`.
+
+**Endpoints** (prefix `/api/v1`, cần đăng nhập, response `{ data, meta }`)
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET | `/consignment-rackets` | Query: `status`, `search` (mã/tên/thương hiệu/chủ/SĐT), `minPrice`, `maxPrice`, `page`, `pageSize`. `meta`: `totalRackets`, `pendingCount`, `onSaleCount`, `reservedCount`, `soldCount`, `paidOutCount`, `returnedCount`, `onSaleValue` |
+| GET | `/consignment-rackets/:id` | Chi tiết + lịch sử |
+| POST | `/consignment-rackets` | Body: `name`*, `brand`*, `price`*, `ownerName`*, `ownerPhone`*, `note`, `status` (`PENDING` mặc định hoặc `ON_SALE`). 201 |
+| PATCH | `/consignment-rackets/:id` | Sửa thông tin/giá (không sửa khi `SOLD`/`PAID_OUT`/`RETURNED`). Ghi `price` đổi vào `history` |
+| PATCH | `/consignment-rackets/:id/status` | Body: `status`*, `note`, `reservedFor` (bắt buộc `name`+`phone` khi `RESERVED`) |
+| DELETE | `/consignment-rackets/:id` | Chỉ khi `PENDING` |
+
+Lỗi: `400 VALIDATION_ERROR`, `400 INVALID_STATUS_TRANSITION`, `400 RACKET_LOCKED`, `403 FORBIDDEN`, `404 RACKET_NOT_FOUND`.
+
