@@ -492,11 +492,12 @@ export async function updateHolidayById(
     reminderNote: nextReminder?.note || '',
   });
 
-  // Dời bản ghi đang ghi đè 1 ngày lễ VN: ẩn ngày VN gốc để nó không hiện lại ở ngày cũ
+  // Dời bản ghi đang che 1 ngày lễ VN mặc định: ẩn ngày VN gốc (tombstone) để nó không hiện lại ở ngày cũ.
+  // Xác định theo NGÀY (không theo tên) vì HR có thể đã đổi tên ngày lễ trước đó.
   if (moved && !wasReminderOnly) {
     const oldYear = Number(String(existing.date).slice(0, 4));
     const vnOriginal = (await getVietnamHolidaysForYear(oldYear)).find((h) => h.date === existing.date);
-    if (vnOriginal && vnOriginal.name === existing.name) {
+    if (vnOriginal) {
       await holidayRepo.create({ date: existing.date, name: '__DELETED__', note: '' });
     }
   }

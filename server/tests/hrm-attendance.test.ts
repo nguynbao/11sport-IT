@@ -593,6 +593,21 @@ describe('HRM, Attendance, WFH & Shift Handover API Tests (v4.0)', () => {
     expect(solo.body.data.type).toBe('REMINDER');
     expect(solo.body.data.isOfficialDayOff).toBe(false);
     expect((await listOf()).find((h) => h.date === '2026-08-12')?.reminder).toBeNull();
+
+    // 10. Đổi tên ngày lễ VN rồi dời ngày: ngày VN gốc phải được ẩn dù tên đã khác tên mặc định
+    const renamed = await request(app)
+      .put('/api/v1/holidays/vn-2026-11-20')
+      .set(auth)
+      .send({ date: '2026-11-20', name: 'Ngày Nhà Giáo (HR đổi tên)', type: 'EVENT' });
+    expect(renamed.status).toBe(200);
+    const movedRenamed = await request(app)
+      .put(`/api/v1/holidays/${renamed.body.data._id}`)
+      .set(auth)
+      .send({ date: '2026-11-21', name: 'Ngày Nhà Giáo (HR đổi tên)', type: 'EVENT' });
+    expect(movedRenamed.status).toBe(200);
+    const afterRenameMove = await listOf();
+    expect(afterRenameMove.some((h) => h.date === '2026-11-20')).toBe(false);
+    expect(afterRenameMove.find((h) => h.date === '2026-11-21')?.name).toBe('Ngày Nhà Giáo (HR đổi tên)');
   });
 
   it('6. Cấu hình IP Wi-Fi chấm công (cả 2 cơ sở): HR, Admin, CEO được quyền cấu hình; chặn role khác; và đối chiếu check-in theo IP DB', async () => {

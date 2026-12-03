@@ -8,6 +8,7 @@ import {
   formatProductWithVariant,
   getFloorStocks,
   getVariantFloorStocks,
+  resolveExistingVariantSpec,
 } from "../inventory";
 import { canOverrideExchangeDowngrade, canProcessReturnOnly } from "./return.rules";
 
@@ -332,6 +333,27 @@ export async function prepareReturnExchangeCalculation(body: any) {
         restocked: condition === 'GOOD',
         lineTotal: returnLineTotal,
       });
+    }
+  }
+
+  // Hàng trả còn bán được (GOOD) phải khớp được DUY NHẤT 1 biến thể đang có để cộng tồn.
+  // Nếu không (VD dòng bán chỉ lưu màu nhưng nay có nhiều size cùng màu), việc cộng tồn sẽ tạo biến thể mới
+  // => tồn kho ảo, nên chặn sớm (trước khi ghi bất kỳ dữ liệu nào) và yêu cầu kiểm tra lại biến thể sản phẩm.
+  for (const rItem of preparedReturnItems) {
+    if (rItem.condition !== 'GOOD' || !(rItem.color || rItem.size)) continue;
+    const restockProduct = await productRepo.findById(rItem.productId);
+    if (!restockProduct) continue;
+    const hasNamedVariants = getFloorStocks(restockProduct).variants.some((v) => v.color || v.size);
+    if (!hasNamedVariants) continue;
+    if (!resolveExistingVariantSpec(restockProduct, rItem.color, rItem.size).matched) {
+      const label = [rItem.color, rItem.size].filter(Boolean).join(' - ');
+      throw new ApiError(
+        400,
+        'RETURN_VARIANT_UNMATCHED',
+        `Không xác định được biến thể hiện tại của "${rItem.productName}" (${label}) để cộng lại tồn kho. ` +
+          'Vui lòng nhờ Admin kiểm tra lại biến thể (màu/size) của sản phẩm trước khi trả hàng.',
+        { productId: String(rItem.productId) }
+      );
     }
   }
 
