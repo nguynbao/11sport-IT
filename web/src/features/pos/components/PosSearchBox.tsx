@@ -3,6 +3,7 @@ import { Search, X } from "lucide-react";
 import { ColorSwatchBadge, getColorBoxBorderStyle, resolveVariantColorHexes } from "@/shared/ui/ColorSwatchPicker";
 import { productDisplayPrice } from "../types";
 import type { PosCtx } from "../hooks/usePosTab";
+import { ProductNoteInfoIcon } from "./ProductNoteInfoIcon";
 
 type PosSearchBoxProps = Pick<
   PosCtx,
@@ -132,7 +133,7 @@ export function PosSearchBox({
                                 })()}
                               </div>
                             </div>
-                            <div className="text-right shrink-0">
+                            <div className="text-right shrink-0 flex flex-col items-end">
                               <div className="font-mono font-extrabold text-xs sm:text-sm text-brand-ink">
                                 {(() => {
                                   const dp = productDisplayPrice(p);
@@ -146,6 +147,7 @@ export function PosSearchBox({
                                   ? "Chọn Size/Màu"
                                   : "+ Thêm vào đơn"}
                               </div>
+                              <ProductNoteInfoIcon note={p.note} className="mt-1" />
                             </div>
                           </div>
                         );

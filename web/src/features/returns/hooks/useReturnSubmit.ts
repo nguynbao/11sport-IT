@@ -56,7 +56,7 @@ export function useReturnSubmit({
 
     if (mode === "EXCHANGE" && isDowngradeBlocked) {
       setErrorMsg(
-        `Chỉ được đổi sang sản phẩm có giá niêm yết bằng hoặc cao hơn (còn thiếu ${formatVND(listedShortfall)}).`
+        `Chỉ được đổi sang sản phẩm có giá trị bằng hoặc cao hơn giá bán ra của sản phẩm cũ (còn thiếu ${formatVND(listedShortfall)}).`
       );
       return;
     }

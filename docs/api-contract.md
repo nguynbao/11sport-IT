@@ -122,10 +122,12 @@
   - Body: `{ "name": "string", "categoryId": "string", "unit": "string", "sellingPrice": 250000, "costPrice": 180000, "stock"?: 20, "stockFloor1"?: 12, "stockFloor2"?: 8, "allowDirectStock"?: boolean, "parentSetProductId"?: "string", "packSize"?: 12 }`
   - Lưu ý: Không cho phép sửa `code`. Sửa `stock` / `stockFloor1` / `stockFloor2` trực tiếp mặc định bị chặn (`400 STOCK_DIRECT_EDIT_FORBIDDEN`), trừ khi `ADMIN` gửi kèm `allowDirectStock: true` từ CMS (hệ thống sẽ cập nhật tồn kho tầng + tổng tồn kho và tự động ghi `StockMovement` loại `IMPORT` nếu tăng hoặc `ADJUSTMENT` nếu giảm cho từng kho tầng `FLOOR_1` / `FLOOR_2` tương ứng, kèm `performedBy`, `performedByName`, `performedByRole` để cân bằng Sổ kho).
   - *(v1.1 & v2.4)* Role `CEO`, `ADMIN` và `ACCOUNTANT` được phép cập nhật `sellingPrice`, `costPrice`, `stock` (`allowDirectStock: true`) và cấu hình liên kết Bộ ↔ Lẻ (`parentSetProductId`, `packSize`); role khác → `403 SELLING_PRICE_FORBIDDEN` / `403 COST_PRICE_FORBIDDEN` / `403 DIRECT_STOCK_FORBIDDEN`.
-- `DELETE /api/v1/products/:id` *(v1.8)*
-  - Chỉ role `ADMIN` được xóa sản phẩm (`403 PRODUCT_DELETE_FORBIDDEN` nếu role khác).
-  - Xóa sản phẩm theo `id` và dọn các bút toán `StockMovement` liên quan để Báo cáo tồn kho luôn đồng nhất.
-  - Response: `{ "data": { "deleted": true, "_id": "...", "code": "...", "name": "..." }, "meta": {} }`
+- `DELETE /api/v1/products/:id` *(v1.8 & v5.1)*
+  - Chỉ role `CEO` / `ADMIN` / `ACCOUNTANT` được xóa sản phẩm (`403 PRODUCT_DELETE_FORBIDDEN` nếu role khác).
+  - **Bảo vệ dữ liệu lịch sử (v5.1):** Nếu sản phẩm đã phát sinh chứng từ (`orders`, `importreceipts`, `returnexchanges`, `promotions`), đang được liên kết làm `parentSetProductId` của sản phẩm lẻ khác, hoặc đã có bút toán sổ kho giao dịch thực tế (`SALE`, `RETURN`, `EXCHANGE_IN`, `EXCHANGE_OUT`, `TRANSFER`, `IMPORT` theo phiếu nhập, hoặc tách bộ `TB-*`):
+    - Nếu sản phẩm còn tồn kho (`stock > 0`): trả `409 PRODUCT_HAS_HISTORY_AND_STOCK` yêu cầu điều chỉnh tồn về `0` hoặc chuyển sang trạng thái Ngưng kinh doanh (`INACTIVE`).
+    - Nếu tồn kho bằng `0`: **không xóa cứng sản phẩm và không xóa `StockMovement`**, hệ thống chuyển sản phẩm sang `status: "INACTIVE"` và trả `200`: `{ "data": { "deleted": false, "deactivated": true, "status": "INACTIVE", "_id": "...", "code": "...", "name": "..." }, "meta": { "softDeleted": true } }`.
+  - Chỉ khi sản phẩm mới tạo nhầm và chưa gắn với bất kỳ chứng từ giao dịch nào ở trên thì mới xóa cứng bản ghi sản phẩm và trả `{ "data": { "deleted": true, "_id": "...", "code": "...", "name": "..." }, "meta": {} }`.
 - *(v1.1, v1.6, v1.9 & v3.0)* Trường của `Product`:
   - `costPrice`: giá gốc / giá nhập gần nhất, VND, số nguyên ≥ 0, mặc định `0`. Response `GET /products`, `GET /inventory/report`, `GET /inventory/movements` **ẩn hoàn toàn** `costPrice` với role `SALES`.
   - `stockFloor1`: số lượng tồn tại **Kho Tầng 1** (mặc định bằng `stock` đối với dữ liệu cũ).
@@ -1420,3 +1422,21 @@
 #### L. Chuyển đổi dữ liệu cũ (chỉ DB local)
 - Migration `20261117000001-seed-brands-and-category-skucodes` (chạy cả prod, chỉ thêm dữ liệu): đặt `skuCode` cho Category, tạo Brand từ `KNOWN_BRANDS` + brand đang có trong sản phẩm, Brand hệ thống `NN`.
 - Script `npm run recode:products -- --dry-run` / `-- --apply <file.csv>` (`server/src/scripts/recodeProducts.ts`): **từ chối chạy** nếu `MONGODB_URI` không phải `127.0.0.1`/`localhost` hoặc là `mongodb+srv`.
+
+---
+
+### v5.1 — Gia cố an toàn dữ liệu Kho, Biến thể & Mật khẩu
+- **Bảo toàn mã con cũ (`legacyVariantCodes`) khi chuẩn hoá biến thể:** Mọi thao tác đi qua `normalizeVariants` nếu làm thay đổi `variantCode` của biến thể đã có mã trước đó thì tự động lưu mã cũ vào `legacyVariantCode` (nếu chưa có) và mảng `legacyVariantCodes` để máy quét barcode tra cứu không bị đứt gãy.
+- **Sinh mã chứng từ nội bộ không trùng lặp:**
+  - `POST /api/v1/inventory/transfers`: sinh `referenceCode` (`PXK-xxxx`) từ `max(số thứ tự PXK hiện có) + 1` thay vì đếm số lượng mã (tránh trùng mã khi lịch sử bị khuyết số).
+  - `POST /api/v1/inventory/adjustments`: sinh `referenceCode` (`DC-xxxx`) từ `max(số thứ tự DC hiện có) + 1`.
+- **Bắt buộc chỉ định biến thể khi sản phẩm có nhiều phân loại:**
+  - `POST /api/v1/inventory/transfers` và `POST /api/v1/inventory/adjustments`: nếu sản phẩm có từ 2 biến thể có thuộc tính (`color` hoặc `size`) trở lên mà request không truyền `color`/`size` → trả `400 VARIANT_REQUIRED`. Nếu sản phẩm chỉ có duy nhất 1 biến thể có thuộc tính thì tự động gắn `color`/`size` của biến thể đó vào bút toán sổ kho.
+- **Hoàn thành phiếu nhập (`POST /api/v1/imports/:id/complete`):**
+  - Dòng `isConfirmed = true` nhưng `actualQuantity = 0` không sinh bút toán `StockMovement` rác (`quantityChange = 0`).
+  - Dòng `isConfirmed = false` trên phiếu đã hoàn thành được ghi nhận `actualQuantity = 0` (giữ `expectedQuantity` để đối chiếu) và bổ sung `discrepancyNote` nếu đang trống, tránh hiểu nhầm đã cộng tồn kho.
+- **Trả hàng khớp biến thể hiện có (`POST /api/v1/returns`):** `color`/`size` trên dòng chứng từ cũ được quy đổi về biến thể DUY NHẤT cùng màu đang tồn tại của sản phẩm (VD đơn ghi "Xanh Lá" → biến thể "Xanh Lá / 40 LỖ"); hàng cộng lại vào đúng biến thể đó, không tạo biến thể mới. Không xác định duy nhất → giữ nguyên hành vi cũ.
+- **Tra cứu mã rút gọn (`GET /api/v1/products/lookup`):** nếu mã tem rút gọn Code128 khớp nhiều biến thể: ưu tiên biến thể duy nhất còn tồn Kho Tầng 1; vẫn nhập nhằng → `409 AMBIGUOUS_BARCODE` (`fields.candidates` = danh sách mã con) để nhân viên chọn thủ công, không chọn bừa.
+- **Mật khẩu nhân viên (`POST /api/v1/auth/login`, `POST /api/v1/auth/change-password`, CRUD Staff):**
+  - Mật khẩu mới băm bằng `crypto.scryptSync` kèm salt ngẫu nhiên 16 byte theo định dạng `scrypt$<saltHex>$<hashHex>`.
+  - `verifyPassword` tương thích ngược với hash SHA-256 cũ; khi đăng nhập thành công bằng hash cũ, server tự động nâng cấp `passwordHash` sang `scrypt` mà không đổi response API.

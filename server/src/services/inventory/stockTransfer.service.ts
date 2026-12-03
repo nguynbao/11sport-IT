@@ -3,7 +3,7 @@ import { ApiError } from "../../shared/errors";
 import { ServiceContext } from "../../shared/http";
 import { created, ServiceResult } from "../../shared/result";
 import { buildVariantKey } from "../../shared/productCode";
-import { applyFloorDelta, floorLabel, formatProductWithVariant, getFloorStocks, getVariantFloorStocks, normalizeFloor } from "./warehouseFloor.rules";
+import { applyFloorDelta, floorLabel, formatProductWithVariant, getFloorStocks, getVariantFloorStocks, nextSequentialRefCode, normalizeFloor, resolveVariantOrRequire } from "./warehouseFloor.rules";
 import { inferActorRole } from "./inventory.queries";
 
 const isPriceManager = (role?: string) => role === "CEO" || role === "ADMIN" || role === "ACCOUNTANT";
@@ -78,6 +78,10 @@ export async function transferStock(ctx: ServiceContext, body: any): Promise<Ser
         throw new ApiError(404, 'PRODUCT_NOT_FOUND', `Không tìm thấy sản phẩm cần chuyển kho (${plan.productId})`);
       }
 
+      const resolved = resolveVariantOrRequire(product, plan.color, plan.size);
+      plan.color = resolved.color;
+      plan.size = resolved.size;
+
       const vStocks = getVariantFloorStocks(product, plan.color, plan.size);
       const sourceAvailable = fromFloor === 'FLOOR_1' ? vStocks.stockFloor1 : vStocks.stockFloor2;
       if (sourceAvailable < plan.qty) {
@@ -91,10 +95,10 @@ export async function transferStock(ctx: ServiceContext, body: any): Promise<Ser
     }
 
     const existingTransfers = await stockMovementRepo.find({ type: 'TRANSFER' });
-    const distinctCodes = new Set(
-      existingTransfers.map((m: any) => m.referenceCode).filter(Boolean)
+    const referenceCode = nextSequentialRefCode(
+      'PXK',
+      existingTransfers.map((m: any) => m.referenceCode)
     );
-    const referenceCode = `PXK-${String(distinctCodes.size + 1).padStart(4, '0')}`;
 
     const createdMovements: any[] = [];
     const updatedProducts: any[] = [];

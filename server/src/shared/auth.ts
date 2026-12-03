@@ -2,12 +2,45 @@ import crypto from 'crypto';
 
 import { StaffRole, StaffDepartment } from '../models/Staff';
 
-export function hashPassword(password: string): string {
+const SCRYPT_PREFIX = 'scrypt$';
+const SCRYPT_KEYLEN = 64;
+
+function legacySha256Password(password: string): string {
   return crypto.createHash('sha256').update(`11sport_salt_${password}`).digest('hex');
 }
 
+export function isLegacyPasswordHash(hash: string): boolean {
+  return Boolean(hash) && !String(hash).startsWith(SCRYPT_PREFIX);
+}
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, SCRYPT_KEYLEN).toString('hex');
+  return `${SCRYPT_PREFIX}${salt}$${derived}`;
+}
+
 export function verifyPassword(password: string, hash: string): boolean {
-  return hashPassword(password) === hash;
+  const stored = String(hash || '');
+  if (!stored) return false;
+
+  if (stored.startsWith(SCRYPT_PREFIX)) {
+    const parts = stored.split('$');
+    if (parts.length !== 3 || !parts[1] || !parts[2]) return false;
+    try {
+      const derived = crypto.scryptSync(password, parts[1], SCRYPT_KEYLEN);
+      const expected = Buffer.from(parts[2], 'hex');
+      return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+    } catch {
+      return false;
+    }
+  }
+
+  const legacyComputed = Buffer.from(legacySha256Password(password), 'utf8');
+  const legacyStored = Buffer.from(stored, 'utf8');
+  return (
+    legacyComputed.length === legacyStored.length &&
+    crypto.timingSafeEqual(legacyComputed, legacyStored)
+  );
 }
 
 export interface TokenPayload {

@@ -1,4 +1,5 @@
 import type { WarehouseFloor, IProductVariant } from '../../models/Product';
+import { ApiError } from '../../shared/errors';
 import {
   buildVariantKey,
   generateVariantProductCode,
@@ -115,17 +116,33 @@ export function normalizeVariants(
     const finalF1 = f1 === 0 && f2 === 0 && explicitStock > 0 ? explicitStock : f1;
     const finalF2 = f2;
     const colorCode = resolveColorCode(color, raw.colorCode);
+    const prevVariantCode = String(raw.variantCode || raw.barcode || '').trim().toUpperCase();
     const computedVariantCode = cleanBaseCode
       ? newScheme
         ? buildVariantSku(cleanBaseCode, colorCode, size)
         : generateVariantProductCode(cleanBaseCode, color, size)
-      : String(raw.variantCode || raw.barcode || '').trim();
+      : prevVariantCode;
     const vSelling = cleanMoney(raw.sellingPrice);
     const vCost = cleanMoney(raw.costPrice);
-    const legacyVariantCode = String(raw.legacyVariantCode || '').trim().toUpperCase();
-    const legacyVariantCodes: string[] = Array.isArray(raw.legacyVariantCodes)
-      ? raw.legacyVariantCodes.map((c: any) => String(c || '').trim().toUpperCase()).filter(Boolean)
-      : [];
+    let legacyVariantCode = String(raw.legacyVariantCode || '').trim().toUpperCase();
+    const legacyVariantCodesSet = new Set<string>(
+      Array.isArray(raw.legacyVariantCodes)
+        ? raw.legacyVariantCodes.map((c: any) => String(c || '').trim().toUpperCase()).filter(Boolean)
+        : []
+    );
+    if (legacyVariantCode) {
+      legacyVariantCodesSet.add(legacyVariantCode);
+    }
+    if (prevVariantCode && computedVariantCode && prevVariantCode !== computedVariantCode) {
+      if (!legacyVariantCode) {
+        legacyVariantCode = prevVariantCode;
+      }
+      legacyVariantCodesSet.add(prevVariantCode);
+    }
+    if (computedVariantCode) {
+      legacyVariantCodesSet.delete(computedVariantCode);
+    }
+    const legacyVariantCodes = Array.from(legacyVariantCodesSet);
     const existing = map.get(variantKey);
 
     if (existing) {
@@ -399,12 +416,28 @@ export function applyFloorDelta(
       }
     }
 
-    if (floor === 'FLOOR_2') {
-      targetVariant.stockFloor2 = Math.max(0, targetVariant.stockFloor2 + delta);
+    if (!hasVariantSpec && delta < 0 && variants.length > 1) {
+      let remaining = Math.abs(delta);
+      for (const v of variants) {
+        if (remaining <= 0) break;
+        const avail = floor === 'FLOOR_2' ? v.stockFloor2 : v.stockFloor1;
+        const take = Math.min(avail, remaining);
+        if (floor === 'FLOOR_2') {
+          v.stockFloor2 -= take;
+        } else {
+          v.stockFloor1 -= take;
+        }
+        v.stock = v.stockFloor1 + v.stockFloor2;
+        remaining -= take;
+      }
     } else {
-      targetVariant.stockFloor1 = Math.max(0, targetVariant.stockFloor1 + delta);
+      if (floor === 'FLOOR_2') {
+        targetVariant.stockFloor2 = Math.max(0, targetVariant.stockFloor2 + delta);
+      } else {
+        targetVariant.stockFloor1 = Math.max(0, targetVariant.stockFloor1 + delta);
+      }
+      targetVariant.stock = targetVariant.stockFloor1 + targetVariant.stockFloor2;
     }
-    targetVariant.stock = targetVariant.stockFloor1 + targetVariant.stockFloor2;
 
     const summary = summarizeVariants(variants, baseCode, variantOptionsForProduct(product));
     return {
@@ -511,4 +544,97 @@ export function formatProductWithVariant(name: string, color?: string, size?: st
   if (c) parts.push(`Màu: ${c}`);
   if (s) parts.push(`Size: ${s}`);
   return `${base} (${parts.join(' - ')})`;
+}
+
+/**
+ * Quy đổi (color, size) từ chứng từ cũ về ĐÚNG biến thể đang tồn tại của sản phẩm.
+ * Dùng khi trả hàng / chuyển dữ liệu cũ: biến thể có thể đã được đổi tên hoặc thêm size
+ * sau khi bán (VD đơn ghi "Xanh Lá" nhưng biến thể hiện là "Xanh Lá / 40 LỖ").
+ * - Khớp chính xác variantKey => giữ nguyên.
+ * - Nếu không, tìm biến thể DUY NHẤT cùng màu (size trống trên chứng từ, hoặc size biến thể trống, hoặc size trùng).
+ * - Không xác định duy nhất => trả nguyên giá trị đầu vào (không đoán).
+ */
+export function resolveExistingVariantSpec(
+  product: any,
+  color?: string,
+  size?: string
+): { color: string; size: string; matched: boolean } {
+  const c = String(color || '').trim();
+  const s = String(size || '').trim();
+  if (!c && !s) return { color: c, size: s, matched: false };
+
+  const variants = getFloorStocks(product).variants;
+  const key = buildVariantKey(c, s);
+  if (variants.some((v) => v.variantKey === key)) return { color: c, size: s, matched: true };
+
+  const cc = normalizeToCompactUpperCode(c);
+  const ss = normalizeToCompactUpperCode(s);
+  const cands = variants.filter(
+    (v) =>
+      normalizeToCompactUpperCode(String(v.color || '')) === cc &&
+      (!ss || !v.size || normalizeToCompactUpperCode(String(v.size || '')) === ss)
+  );
+  if (cands.length === 1) {
+    return { color: String(cands[0].color || ''), size: String(cands[0].size || ''), matched: true };
+  }
+  return { color: c, size: s, matched: false };
+}
+
+/**
+ * Sinh mã chứng từ nội bộ tăng đơn điệu theo max(số thứ tự hiện có) + 1 (VD: PXK-0024, DC-0001),
+ * tránh lỗi trùng mã khi dữ liệu lịch sử bị khuyết số đầu.
+ */
+export function nextSequentialRefCode(
+  prefix: string,
+  existingCodes: (string | undefined | null)[],
+  padDigits = 4
+): string {
+  const cleanPrefix = String(prefix || '').trim().toUpperCase();
+  const re = new RegExp(`^${cleanPrefix}-(\\d+)$`, 'i');
+  let maxNum = 0;
+  for (const raw of existingCodes) {
+    const m = re.exec(String(raw || '').trim());
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (!isNaN(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return `${cleanPrefix}-${String(maxNum + 1).padStart(padDigits, '0')}`;
+}
+
+/**
+ * Với sản phẩm có từ 2 biến thể có thuộc tính (Màu/Size) trở lên, bắt buộc truyền phân loại cụ thể.
+ * Với sản phẩm chỉ có duy nhất 1 biến thể có thuộc tính mà caller để trống, tự điền phân loại đó.
+ */
+export function resolveVariantOrRequire(
+  product: any,
+  color?: string,
+  size?: string
+): { color: string; size: string } {
+  const cleanColor = String(color || '').trim();
+  const cleanSize = String(size || '').trim().toUpperCase();
+  if (cleanColor || cleanSize) {
+    return { color: cleanColor, size: cleanSize };
+  }
+
+  const floors = getFloorStocks(product);
+  const namedVariants = floors.variants.filter((v) => Boolean(v.color || v.size));
+  if (namedVariants.length > 1) {
+    throw new ApiError(
+      400,
+      'VARIANT_REQUIRED',
+      `Sản phẩm "${product?.name || product?.code || ''}" có ${namedVariants.length} phân loại Màu/Size. Vui lòng chọn đúng Màu/Size cần thao tác.`,
+      {
+        productId: String(product?._id || ''),
+        color: 'Bắt buộc chọn phân loại',
+      }
+    );
+  }
+  if (namedVariants.length === 1) {
+    return {
+      color: String(namedVariants[0].color || '').trim(),
+      size: String(namedVariants[0].size || '').trim().toUpperCase(),
+    };
+  }
+  return { color: '', size: '' };
 }
