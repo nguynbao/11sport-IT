@@ -112,7 +112,7 @@ export default function ReturnSummary({
             {formatVND(returnSubtotal)}
           </span>
         </div>
-        {Number(selectedOrder.cardFee) > 0 && (
+        {refundedCardFee > 0 && (
           <div className="flex justify-between gap-2 text-xs text-brand-ink">
             <span>
               Hoàn lại phí quẹt thẻ
@@ -201,7 +201,7 @@ export default function ReturnSummary({
         {mode === "EXCHANGE" && returnListedTotal > 0 && (
           <div className="p-3 rounded-xl bg-white/85 border border-blue-200/80 space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600">
-              <span>Giá niêm yết hàng đổi / hàng trả</span>
+              <span>Giá trị hàng đổi / hàng bán cũ</span>
               <span className="font-mono text-slate-900">
                 {formatVND(exchangeListedTotal)} / {formatVND(returnListedTotal)}
               </span>
@@ -218,7 +218,7 @@ export default function ReturnSummary({
               <div className="flex items-start gap-2 pt-1 text-xs font-bold text-rose-700">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  Chưa đủ giá trị đổi (theo giá niêm yết). Cần chọn thêm tối thiểu{" "}
+                  Chưa đủ giá trị đổi. Cần chọn thêm tối thiểu{" "}
                   <span className="font-mono underline">{formatVND(listedShortfall)}</span>.
                 </span>
               </div>
@@ -227,7 +227,7 @@ export default function ReturnSummary({
               <div className="flex items-start gap-2 pt-1 text-xs font-bold text-amber-800">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  Đổi xuống giá (thiếu {formatVND(listedShortfall)} niêm yết) — Đang dùng quyền ngoại lệ CEO/ADMIN.
+                  Đổi xuống giá (thiếu {formatVND(listedShortfall)} so với giá bán cũ) — Đang dùng quyền ngoại lệ CEO/ADMIN.
                 </span>
               </div>
             )}

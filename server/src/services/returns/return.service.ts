@@ -18,6 +18,7 @@ import {
   formatProductWithVariant,
   getFloorStocks,
   getVariantFloorStocks,
+  resolveExistingVariantSpec,
 } from "../inventory";
 import { generateNextReturnExchangeCode } from "./returnCode.service";
 import { prepareReturnExchangeCalculation } from "./returnCalc.service";
@@ -112,7 +113,7 @@ export async function createReturnExchange(ctx: ServiceContext, body: any): Prom
         throw new ApiError(
           400,
           'EXCHANGE_DOWNGRADE_NOT_ALLOWED',
-          `Chỉ được đổi sang sản phẩm có giá niêm yết bằng hoặc cao hơn (còn thiếu ${calc.listedShortfall.toLocaleString('vi-VN')} VND).`
+          `Chỉ được đổi sang sản phẩm có giá trị bằng hoặc cao hơn giá bán ra của sản phẩm cũ (còn thiếu ${calc.listedShortfall.toLocaleString('vi-VN')} VND).`
         );
       }
       const {
@@ -225,14 +226,16 @@ export async function createReturnExchange(ctx: ServiceContext, body: any): Prom
           if (rItem.condition === 'GOOD') {
             const product = await productRepo.findById(rItem.productId);
             if (product) {
+              // Khớp màu/size trên chứng từ cũ về đúng biến thể hiện có (tránh tạo biến thể ma khi biến thể đã được đổi tên/thêm size)
+              const spec = resolveExistingVariantSpec(product, rItem.color, rItem.size);
               const beforeFloors = getFloorStocks(product);
               const balanceBefore = beforeFloors.stock;
               const nextFloors = applyFloorDelta(
                 product,
                 'FLOOR_1',
                 rItem.quantity,
-                rItem.color,
-                rItem.size
+                spec.color,
+                spec.size
               );
               const balanceAfter = nextFloors.stock;
               await productRepo.updateById(product._id, {
@@ -246,9 +249,9 @@ export async function createReturnExchange(ctx: ServiceContext, body: any): Prom
                 type: isExchange ? 'EXCHANGE_IN' : 'RETURN',
                 productId: product._id,
                 productCode: product.code,
-                productName: formatProductWithVariant(product.name, rItem.color, rItem.size),
-                color: rItem.color || '',
-                size: rItem.size || '',
+                productName: formatProductWithVariant(product.name, spec.color, spec.size),
+                color: spec.color || '',
+                size: spec.size || '',
                 categoryId: product.categoryId || '',
                 unit: product.unit || 'Cái',
                 quantityChange: rItem.quantity,

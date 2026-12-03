@@ -316,13 +316,7 @@ export async function prepareReturnExchangeCalculation(body: any) {
 
       const isGiftLine =
         Boolean(originalLine.isGift) || originalLine.discountType === 'GIFT';
-      const returnListedUnitPrice = isGiftLine
-        ? 0
-        : Math.max(
-            0,
-            Math.round(Number(originalLine.originalUnitPrice ?? originalLine.unitPrice) || 0)
-          );
-      returnListedTotal += returnListedUnitPrice * take;
+      returnListedTotal += isGiftLine ? 0 : returnLineTotal;
 
       preparedReturnItems.push({
         productId: originalLine.productId,
@@ -679,10 +673,12 @@ export async function prepareReturnExchangeCalculation(body: any) {
 
   const returnSubtotal = preparedReturnItems.reduce((sum, i) => sum + i.lineTotal, 0);
 
-  // Nếu đơn gốc thanh toán thẻ có thu phí (order.cardFee > 0), hoàn lại số phí thẻ tương ứng cho khách
+  // Chỉ hoàn lại phí quẹt thẻ khi TRẢ HÀNG (RETURN); khi ĐỔI HÀNG (EXCHANGE) không hoàn phí quẹt thẻ
+  const isExchangeTransaction =
+    String(body?.type || '').toUpperCase() === 'EXCHANGE' || preparedExchangeItems.length > 0;
   const orderCardFee = Math.max(0, Math.round(Number(order.cardFee) || 0));
   let refundedCardFee = 0;
-  if (orderCardFee > 0 && returnSubtotal > 0) {
+  if (!isExchangeTransaction && orderCardFee > 0 && returnSubtotal > 0) {
     const alreadyRefundedCardFee = priorReturns.reduce(
       (sum, r) => sum + Math.max(0, Math.round(Number(r.refundedCardFee) || 0)),
       0
@@ -709,13 +705,8 @@ export async function prepareReturnExchangeCalculation(body: any) {
 
   const returnTotal = returnSubtotal + refundedCardFee;
   const exchangeTotal = preparedExchangeItems.reduce((sum, i) => sum + i.lineTotal, 0);
-  const exchangeListedTotal = preparedExchangeItems.reduce(
-    (sum, i) =>
-      sum +
-      Math.max(0, Math.round(Number(i.originalUnitPrice ?? i.unitPrice) || 0)) *
-        Math.max(0, Number(i.quantity) || 0),
-    0
-  );
+  // Giá trị đối chiếu đổi hàng: sản phẩm đổi mới lấy giá niêm yết khi không giảm giá (hoặc giá sau giảm nếu có nhập giảm giá)
+  const exchangeListedTotal = exchangeTotal;
   const listedShortfall = Math.max(0, returnListedTotal - exchangeListedTotal);
   const isDowngrade =
     preparedExchangeItems.length > 0 && exchangeListedTotal < returnListedTotal;

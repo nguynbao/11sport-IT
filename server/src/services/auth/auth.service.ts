@@ -1,5 +1,5 @@
 import { staffRepo } from "../../repositories";
-import { hashPassword, signToken, verifyPassword } from "../../shared/auth";
+import { hashPassword, isLegacyPasswordHash, signToken, verifyPassword } from "../../shared/auth";
 import { invalidateStaffAuthCache } from "../../middleware/auth";
 import { ApiError } from "../../shared/errors";
 import { ServiceContext } from "../../shared/http";
@@ -21,6 +21,13 @@ export async function login(body: any): Promise<ServiceResult> {
 
     if (staff.status === 'LOCKED') {
       throw new ApiError(403, 'ACCOUNT_LOCKED', 'Tài khoản nhân viên đã bị khóa');
+    }
+
+    if (isLegacyPasswordHash(staff.passwordHash)) {
+      await staffRepo.updateById(staff._id, {
+        passwordHash: hashPassword(String(password)),
+      });
+      invalidateStaffAuthCache(staff._id);
     }
 
     const token = signToken({

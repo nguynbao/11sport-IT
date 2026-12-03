@@ -2,7 +2,7 @@ import { productRepo, stockMovementRepo } from "../../repositories";
 import { ApiError } from "../../shared/errors";
 import { ServiceContext } from "../../shared/http";
 import { created, ok, ServiceResult } from "../../shared/result";
-import { applyFloorDelta, floorLabel, formatProductWithVariant, getFloorStocks, getVariantFloorStocks, normalizeFloor } from "./warehouseFloor.rules";
+import { applyFloorDelta, floorLabel, formatProductWithVariant, getFloorStocks, getVariantFloorStocks, nextSequentialRefCode, normalizeFloor, resolveVariantOrRequire } from "./warehouseFloor.rules";
 import { inferActorRole } from "./inventory.queries";
 import { executeUnpackSetToRetail } from "./unpackSet.service";
 
@@ -33,8 +33,9 @@ export async function adjustStock(ctx: ServiceContext, body: any): Promise<Servi
       throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm cần điều chỉnh');
     }
 
-    const cleanColor = color ? String(color).trim() : '';
-    const cleanSize = size ? String(size).trim().toUpperCase() : '';
+    const resolvedVariant = resolveVariantOrRequire(product, color, size);
+    const cleanColor = resolvedVariant.color;
+    const cleanSize = resolvedVariant.size;
     const targetFloor = normalizeFloor(warehouse);
     const floors = getFloorStocks(product);
     const variantFloors = getVariantFloorStocks(product, cleanColor, cleanSize);
@@ -69,8 +70,11 @@ export async function adjustStock(ctx: ServiceContext, body: any): Promise<Servi
       stock: floorResult.stock,
     });
 
-    const adjCount = await stockMovementRepo.countDocuments({ type: 'ADJUSTMENT' });
-    const referenceCode = `DC-${String(adjCount + 1).padStart(4, '0')}`;
+    const existingAdjustments = await stockMovementRepo.find({ type: 'ADJUSTMENT' });
+    const referenceCode = nextSequentialRefCode(
+      'DC',
+      existingAdjustments.map((m: any) => m.referenceCode)
+    );
     const adjActorId = ctx.user?.userId || 'ADMIN';
     const adjActorName = ctx.user?.fullName || 'Quản lý kho';
     const adjActorRole = inferActorRole(ctx.user?.role, adjActorId, adjActorName);

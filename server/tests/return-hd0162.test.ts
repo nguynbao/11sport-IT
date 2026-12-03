@@ -530,9 +530,9 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     const xanhVariant = sypikProd.variants.find((v: any) => v.color === 'Xanh Dương');
     expect(xanhVariant?.variantCode).toBeTruthy();
 
-    // Đổi 1 Kamito (2.300.000 + phí thẻ 41.400 = 2.341.400) sang:
+    // Đổi 1 Kamito (2.300.000 — đổi hàng KHÔNG hoàn phí thẻ 41.400) sang:
     //   1 SYPIK Xanh Dương (4.500.000, truyền bằng variantCode) + 2 Quấn cán Yonex lẻ (70.000, tự động tách 1 hộp)
-    //   Tổng hàng đổi = 4.570.000 => Khách trả thêm: 4.570.000 - 2.341.400 = 2.228.600 VND
+    //   Tổng hàng đổi = 4.570.000 => Khách trả thêm: 4.570.000 - 2.300.000 = 2.270.000 VND
     const okExRes = await request(app)
       .post('/api/v1/returns')
       .set('x-user-id', 'sales1')
@@ -558,10 +558,10 @@ describe('Regression Test: Hoàn trả đơn HD-0162 (nhiều biến thể cùng
     expect(okExRes.status).toBe(201);
     expect(okExRes.body.data.returnExchange.code).toMatch(/^DH-/);
     expect(okExRes.body.data.returnExchange.returnSubtotal).toBe(2300000);
-    expect(okExRes.body.data.returnExchange.refundedCardFee).toBe(expectedFee);
-    expect(okExRes.body.data.returnExchange.returnTotal).toBe(2300000 + expectedFee);
+    expect(okExRes.body.data.returnExchange.refundedCardFee).toBe(0);
+    expect(okExRes.body.data.returnExchange.returnTotal).toBe(2300000);
     expect(okExRes.body.data.returnExchange.exchangeTotal).toBe(4570000);
-    expect(okExRes.body.data.returnExchange.additionalCharge).toBe(4570000 - (2300000 + expectedFee));
+    expect(okExRes.body.data.returnExchange.additionalCharge).toBe(4570000 - 2300000);
 
     // Kiểm tra tồn kho sau đổi: hộp quấn cán giảm từ 2 -> 1, quấn cán lẻ từ 0 tách +10 xuất -2 còn 8
     const prodsAfter = await request(app).get('/api/v1/products').set('x-user-id', 'admin');

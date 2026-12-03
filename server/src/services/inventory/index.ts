@@ -13,6 +13,9 @@ export {
   deductStockForSale,
   formatProductWithVariant,
   sanitizeColorHexes,
+  nextSequentialRefCode,
+  resolveVariantOrRequire,
+  resolveExistingVariantSpec,
 } from './warehouseFloor.rules';
 
 export {

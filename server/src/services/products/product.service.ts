@@ -1,4 +1,12 @@
-import { categoryRepo, productRepo, stockMovementRepo } from "../../repositories";
+import {
+  categoryRepo,
+  importReceiptRepo,
+  orderRepo,
+  productRepo,
+  promotionRepo,
+  returnExchangeRepo,
+  stockMovementRepo,
+} from "../../repositories";
 import { ApiError } from "../../shared/errors";
 import { ServiceContext } from "../../shared/http";
 import { created as createdResult, ok, ServiceResult } from "../../shared/result";
@@ -402,14 +410,6 @@ export async function lookupProducts(ctx: ServiceContext, query: any): Promise<S
         );
         return v ? { product: p, variant: v, matchedBy: 'LEGACY_VARIANT_CODE' } : null;
       },
-      (p, f) => {
-        const v = f.variants.find(
-          (x: any) =>
-            isCompactBarcodeMatchVariant(code, x.variantCode) ||
-            (x.legacyVariantCode && isCompactBarcodeMatchVariant(code, x.legacyVariantCode))
-        );
-        return v ? { product: p, variant: v, matchedBy: 'COMPACT_BARCODE' } : null;
-      },
     ];
     const withFloors = all.map((p) => ({ p, f: getFloorStocks(p) }));
     for (const pass of passes) {
@@ -418,6 +418,37 @@ export async function lookupProducts(ctx: ServiceContext, query: any): Promise<S
         if (hit) break;
       }
       if (hit) break;
+    }
+    if (!hit) {
+      // Mã rút gọn Code128 trên tem: thu thập MỌI ứng viên; không chọn bừa khi nhập nhằng
+      const compactHits: { product: any; variant: any; matchedBy: string }[] = [];
+      for (const { p, f } of withFloors) {
+        for (const x of f.variants) {
+          if (
+            isCompactBarcodeMatchVariant(code, String(x.variantCode || '')) ||
+            (x.legacyVariantCode && isCompactBarcodeMatchVariant(code, String(x.legacyVariantCode)))
+          ) {
+            compactHits.push({ product: p, variant: x, matchedBy: 'COMPACT_BARCODE' });
+          }
+        }
+      }
+      if (compactHits.length === 1) {
+        hit = compactHits[0];
+      } else if (compactHits.length > 1) {
+        const inStock = compactHits.filter((h) => (Number(h.variant?.stockFloor1) || 0) > 0);
+        if (inStock.length === 1) {
+          hit = inStock[0];
+        } else {
+          throw new ApiError(
+            409,
+            'AMBIGUOUS_BARCODE',
+            `Mã rút gọn "${raw}" khớp nhiều biến thể, vui lòng chọn thủ công: ${compactHits
+              .map((h) => h.variant?.variantCode)
+              .join(', ')}`,
+            { candidates: compactHits.map((h) => String(h.variant?.variantCode || '')).join(',') }
+          );
+        }
+      }
     }
     if (!hit) {
       throw new ApiError(404, 'PRODUCT_NOT_FOUND', `Không tìm thấy sản phẩm với mã "${raw}"`);
@@ -1382,25 +1413,91 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
 
 export async function deleteProduct(ctx: ServiceContext, id: string): Promise<ServiceResult> {
   if (!isPriceManager(ctx.user?.role)) {
-      throw new ApiError(403, 'PRODUCT_DELETE_FORBIDDEN', 'Chỉ Quản lý/Admin mới được xóa sản phẩm');
-    }
-    const product = await productRepo.findById(id);
-    if (!product) {
-      throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm cần xóa');
+    throw new ApiError(403, 'PRODUCT_DELETE_FORBIDDEN', 'Chỉ Quản lý/Admin mới được xóa sản phẩm');
+  }
+  const product = await productRepo.findById(id);
+  if (!product) {
+    throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm cần xóa');
+  }
+
+  const pid = String(product._id);
+  const [linkedChild, movements, allOrders, allImports, allReturns, allPromos] = await Promise.all([
+    productRepo.findOne({ parentSetProductId: pid }),
+    stockMovementRepo.find({ productId: pid }),
+    orderRepo.find({}),
+    importReceiptRepo.find({}),
+    returnExchangeRepo.find({}),
+    promotionRepo.find({}),
+  ]);
+
+  const hasTransactionalMovement = movements.some(
+    (m: any) =>
+      m.referenceCode !== 'CMS-NHAP-THANG' &&
+      m.referenceCode !== 'CMS-DIEU-CHINH'
+  );
+  const inOrders = allOrders.some((o: any) =>
+    (o.items || []).some((it: any) => String(it.productId) === pid)
+  );
+  const inImports = allImports.some((r: any) =>
+    (r.items || []).some((it: any) => String(it.productId) === pid)
+  );
+  const inReturns = allReturns.some(
+    (r: any) =>
+      (r.returnItems || []).some((it: any) => String(it.productId) === pid) ||
+      (r.exchangeItems || []).some((it: any) => String(it.productId) === pid)
+  );
+  const inPromos = allPromos.some(
+    (pr: any) =>
+      (pr.conditionProductIds || []).map(String).includes(pid) ||
+      (pr.giftItems || []).some((g: any) => String(g.productId) === pid)
+  );
+
+  const hasHistoryOrLink =
+    Boolean(linkedChild) ||
+    hasTransactionalMovement ||
+    inOrders ||
+    inImports ||
+    inReturns ||
+    inPromos;
+
+  if (hasHistoryOrLink) {
+    const currentStock = getFloorStocks(product).stock;
+    if (currentStock > 0) {
+      throw new ApiError(
+        409,
+        'PRODUCT_HAS_HISTORY_AND_STOCK',
+        `Sản phẩm "${product.name}" (${product.code}) đã phát sinh chứng từ lịch sử và đang còn tồn ${currentStock} ${product.unit}. Không được phép xóa cứng; vui lòng chuyển sang trạng thái Ngưng kinh doanh (INACTIVE).`
+      );
     }
 
-    const movements = await stockMovementRepo.find({ productId: String(product._id) });
-    for (const m of movements) {
-      await stockMovementRepo.deleteById(m._id);
-    }
-
-    await productRepo.deleteById(product._id);
-
-    return ok({
-        deleted: true,
+    await productRepo.updateById(product._id, { status: 'INACTIVE' });
+    return ok(
+      {
+        deleted: false,
+        deactivated: true,
+        status: 'INACTIVE',
         _id: product._id,
         code: product.code,
         name: product.name,
-      }, {});
+      },
+      { softDeleted: true }
+    );
+  }
+
+  for (const m of movements) {
+    await stockMovementRepo.deleteById(m._id);
+  }
+
+  await productRepo.deleteById(product._id);
+
+  return ok(
+    {
+      deleted: true,
+      _id: product._id,
+      code: product.code,
+      name: product.name,
+    },
+    {}
+  );
 }
 

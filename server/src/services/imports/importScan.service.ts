@@ -648,7 +648,14 @@ export async function completeImport(ctx: ServiceContext, id: string, body?: any
 
     for (const item of finalItems) {
       if (!item.isConfirmed) {
-        updatedItems.push(item);
+        updatedItems.push({
+          ...item,
+          actualQuantity: 0,
+          discrepancyNote:
+            item.discrepancyNote && String(item.discrepancyNote).trim()
+              ? item.discrepancyNote
+              : 'Chưa xác nhận kiểm — không nhập vào kho',
+        });
         continue;
       }
 
@@ -849,29 +856,31 @@ export async function completeImport(ctx: ServiceContext, id: string, body?: any
         actorName
       );
 
-      const movement = await stockMovementRepo.create({
-        type: 'IMPORT',
-        productId: product._id,
-        productCode: product.code,
-        productName: formatProductWithVariant(product.name, itemColor, itemSize),
-        color: itemColor,
-        size: itemSize,
-        categoryId: product.categoryId,
-        unit: product.unit,
-        quantityChange: qtyToAdd,
-        balanceBefore,
-        balanceAfter,
-        warehouseLocation: targetFloor,
-        referenceType: 'IMPORT_RECEIPT',
-        referenceId: receipt._id,
-        referenceCode: receipt.code,
-        performedBy: actorId,
-        performedByName: actorName,
-        performedByRole: actorRole,
-        note: `${item.discrepancyNote || item.note || `Nhập kho theo phiếu ${receipt.code}`} (${floorLabel(targetFloor)})`,
-      });
+      if (qtyToAdd > 0) {
+        const movement = await stockMovementRepo.create({
+          type: 'IMPORT',
+          productId: product._id,
+          productCode: product.code,
+          productName: formatProductWithVariant(product.name, itemColor, itemSize),
+          color: itemColor,
+          size: itemSize,
+          categoryId: product.categoryId,
+          unit: product.unit,
+          quantityChange: qtyToAdd,
+          balanceBefore,
+          balanceAfter,
+          warehouseLocation: targetFloor,
+          referenceType: 'IMPORT_RECEIPT',
+          referenceId: receipt._id,
+          referenceCode: receipt.code,
+          performedBy: actorId,
+          performedByName: actorName,
+          performedByRole: actorRole,
+          note: `${item.discrepancyNote || item.note || `Nhập kho theo phiếu ${receipt.code}`} (${floorLabel(targetFloor)})`,
+        });
 
-      createdMovements.push(movement);
+        createdMovements.push(movement);
+      }
       updatedItems.push({
         ...item,
         productId: product._id,

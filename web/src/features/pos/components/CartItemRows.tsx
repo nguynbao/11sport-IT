@@ -9,6 +9,7 @@ import {
 import { getCartLineKey } from "../types";
 import type { PosCtx } from "../hooks/usePosTab";
 import { CartItemDiscountPanel } from "./CartItemDiscountPanel";
+import { ProductNoteInfoIcon } from "./ProductNoteInfoIcon";
 
 type CartItemRowsProps = Pick<
   PosCtx,
@@ -208,8 +209,9 @@ export function CartItemRows({
               </div>
 
               <div className="space-y-1">
-                <div className="font-semibold text-slate-900 text-[13px] leading-snug break-words">
-                  {item.product.name}
+                <div className="font-semibold text-slate-900 text-[13px] leading-snug break-words flex items-center gap-1 flex-wrap">
+                  <span>{item.product.name}</span>
+                  <ProductNoteInfoIcon note={item.product.note} />
                 </div>
                 {promoBadge && <div className="flex flex-wrap gap-1">{promoBadge}</div>}
                 {autoUnpackNotice}
@@ -246,6 +248,7 @@ export function CartItemRows({
               <div className="min-w-0 flex-1">
                 <div className="font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap leading-snug">
                   <span className="truncate">{item.product.name}</span>
+                  <ProductNoteInfoIcon note={item.product.note} />
                   {variantBadge}
                   {promoBadge}
                 </div>
