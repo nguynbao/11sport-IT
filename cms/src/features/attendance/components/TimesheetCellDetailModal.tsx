@@ -168,6 +168,11 @@ export function CellDetailModal({
                   {day.holiday.type === "REMINDER" ? `Nhắc nhở: ${day.holiday.name}` : day.holiday.name}
                 </span>
               )}
+              {day.holiday?.reminder && (
+                <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#DCFCE7] text-[#15803D]">
+                  🔔 {day.holiday.reminder.title || "Nhắc nhở"}
+                </span>
+              )}
             </div>
             <h3 className="text-base font-bold text-slate-900 mt-0.5">
               {row.staffName} <span className="text-xs font-mono text-slate-400">{row.staffCode}</span>

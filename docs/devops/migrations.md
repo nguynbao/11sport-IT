@@ -47,3 +47,9 @@ Trên server đã build (prod): thay `npm run migrate` bằng `npm run migrate:p
 | `20261113000001-ensure-indexes` | Tạo index còn thiếu của tất cả model (không xóa index) |
 | `20261113000002-backfill-order-debt-fields` | Bổ sung `debtAmount/initialDebtAmount/debtStatus/debtPayments/debtAdjustments` cho đơn cũ (suy từ `splitPayments` DEBT hoặc `paymentMethodDetail`) |
 | `20261113000003-backfill-return-debt-reduction` | Cấn trừ công nợ cho phiếu trả tạo bằng code cũ (lỗi HD-0181/TH-0010). Không sửa `refundAmount`; phiếu còn `cashRefund > 0` được cảnh báo để đối soát |
+| `20261203000001-preserve-variant-legacy-codes-and-cleanup` | Bảo toàn mã biến thể cũ (`legacyVariantCodes`), dọn biến thể `DEFAULT` rỗng và gỡ `parentSetProductId` mồ côi |
+| `20261203000002-split-collided-transfer-codes` | Tách các bút toán chuyển kho bị dùng trùng mã `PXK-xxxx` thành từng phiếu riêng theo đợt chuyển |
+| `20261203000003-restore-deleted-products-and-sync-refs` | Khôi phục sản phẩm `INACTIVE` đã xóa cứng còn dính chứng từ, đồng bộ mã trên `promotions`/`attendances`, dọn dòng phiếu nhập rác |
+| `20261203000004-merge-duplicate-products-and-clean-legacy` | Gộp các cặp sản phẩm trùng mã và chuẩn hóa dữ liệu legacy (backup vào `_migration_merge_dups_backup`) |
+| `20261203000005-fix-variant-refs-categories-and-dup-restored` | Remap `color/size` chứng từ cũ về biến thể hiện có, sửa danh mục SP khôi phục, gộp SP khôi phục trùng (backup vào `_migration_fix_refs_backup`) |
+| `20261203000006-holiday-type-and-personal-note-index` | Bổ sung `type` (`OFFICIAL`/`EVENT`) cho ngày lễ cũ từ `isOfficialDayOff`; tạo index unique `{staffId, date}` cho ghi chú cá nhân trên Lịch công (`personalcalendarnotes`) |

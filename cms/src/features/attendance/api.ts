@@ -53,6 +53,7 @@ export async function updateHolidayApi(
     note?: string;
     type?: "OFFICIAL" | "EVENT" | "REMINDER";
     isOfficialDayOff?: boolean;
+    reminder?: { title: string; note: string } | null;
   }
 ): Promise<Holiday> {
   const res = await apiRequest<Holiday>(API_ENDPOINTS.HOLIDAYS.byId(id), {

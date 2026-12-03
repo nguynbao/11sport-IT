@@ -157,6 +157,14 @@ export function DayCell({
             {day.holiday!.name}
           </div>
         )}
+        {day.holiday?.reminder && (
+          <div
+            className="text-[9px] font-semibold text-[#15803D] dark:text-[#86EFAC] truncate"
+            title={`Nhắc nhở HR: ${day.holiday.reminder.title}`}
+          >
+            🔔 {day.holiday.reminder.title || "Nhắc nhở"}
+          </div>
+        )}
         {cell.personalNote && (
           <div
             className="text-[9px] font-medium text-slate-700 dark:text-slate-300 truncate"
@@ -315,6 +323,23 @@ export function DayDetailModal({
                 <p className="text-sm leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre-line">
                   {day.holiday.note}
                 </p>
+              )}
+              {day.holiday.reminder && (
+                <div className="mt-3 pt-3 border-t border-dashed border-slate-200 dark:border-slate-700/80 space-y-1.5">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#DCFCE7] text-[#15803D] dark:bg-[#166534] dark:text-[#DCFCE7]">
+                    🔔 Nhắc nhở HR
+                  </span>
+                  {day.holiday.reminder.title && (
+                    <div className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+                      {day.holiday.reminder.title}
+                    </div>
+                  )}
+                  {day.holiday.reminder.note && (
+                    <p className="text-sm leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre-line">
+                      {day.holiday.reminder.note}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           )}

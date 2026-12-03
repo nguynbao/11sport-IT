@@ -290,6 +290,7 @@ export interface MyCalendarDay {
     isOfficialDayOff: boolean;
     type?: "OFFICIAL" | "EVENT" | "REMINDER";
     note?: string;
+    reminder?: { title: string; note: string } | null;
   } | null;
 }
 

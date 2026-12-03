@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "server/src/models/Holiday.ts": {
-    "mtime": 1796285910.7002728,
-    "seen": 1796286162.989274,
-    "ast_hash": "a6c15e14193550c1e69abbf504ae7078",
+    "mtime": 1796290115.6047077,
+    "seen": 1796290385.616378,
+    "ast_hash": "133cbdf0aa0f735aebab40e2b9fae77f",
     "semantic_hash": ""
   },
   "server/src/models/ImportReceipt.ts": {
@@ -420,9 +420,9 @@
     "semantic_hash": ""
   },
   "server/tests/hrm-attendance.test.ts": {
-    "mtime": 1796287297.4491901,
-    "seen": 1796287370.486759,
-    "ast_hash": "3555c6a598518c7ea7182cd5d99a70e4",
+    "mtime": 1796290147.563386,
+    "seen": 1796290385.61662,
+    "ast_hash": "1dd208de39a86728660ad184b4f3cafe",
     "semantic_hash": ""
   },
   "server/tests/ocr-speed.test.ts": {
@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "docs/api-contract.md": {
-    "mtime": 1796288853.5520513,
-    "seen": 1796289138.3683589,
-    "ast_hash": "fb84984a5abe792930ae41332af74811",
+    "mtime": 1796290080.3825936,
+    "seen": 1796290385.617214,
+    "ast_hash": "2fd4fd682577b8dcb949d7c930ddfda2",
     "semantic_hash": ""
   },
   "docs/design/design-system.md": {
@@ -660,9 +660,9 @@
     "semantic_hash": ""
   },
   "docs/devops/migrations.md": {
-    "mtime": 1795064452.605917,
-    "seen": 1795330125.924829,
-    "ast_hash": "d46b80a89259d51ec7234e0b6ed4c875",
+    "mtime": 1796290765.8556676,
+    "seen": 1796290893.6775339,
+    "ast_hash": "d11667c0a478b29a5b7b026feb833b36",
     "semantic_hash": ""
   },
   "docs/requirements/doanh-thu-dashboard.md": {
@@ -1140,9 +1140,9 @@
     "semantic_hash": ""
   },
   "server/src/services/holidays/holidays.service.ts": {
-    "mtime": 1796287248.4484847,
-    "seen": 1796287370.486614,
-    "ast_hash": "523897e84c2837c36a87c1e9844ebc37",
+    "mtime": 1796290726.3179817,
+    "seen": 1796290893.6768599,
+    "ast_hash": "bcbc289c289dade0a5fefbcc5fd1ae94",
     "semantic_hash": ""
   },
   "server/src/services/holidays/index.ts": {
@@ -1434,9 +1434,9 @@
     "semantic_hash": ""
   },
   "server/src/services/timesheet/timesheet.queries.ts": {
-    "mtime": 1796287852.804439,
-    "seen": 1796288040.150901,
-    "ast_hash": "ece37d1920a2f6cacf3f4926a885785d",
+    "mtime": 1796290726.3167949,
+    "seen": 1796290893.676954,
+    "ast_hash": "f215ba0a1229ef54a987201172e16aed",
     "semantic_hash": ""
   },
   "server/src/services/timesheet/timesheet.rules.ts": {
@@ -1482,9 +1482,9 @@
     "semantic_hash": ""
   },
   "server/src/services/holidays/README.md": {
-    "mtime": 1796280689.9808083,
-    "seen": 1796286162.9917262,
-    "ast_hash": "fa35230a210b9038be421fd769adcade",
+    "mtime": 1796290765.8568554,
+    "seen": 1796290893.6775901,
+    "ast_hash": "158f5d922947181f27e8117b2c835e08",
     "semantic_hash": ""
   },
   "server/src/services/imports/README.md": {
@@ -1548,9 +1548,9 @@
     "semantic_hash": ""
   },
   "server/src/services/timesheet/README.md": {
-    "mtime": 1796280701.7955909,
-    "seen": 1796286162.991777,
-    "ast_hash": "fa1c1cc65ea72acc8b52468c7b9aba05",
+    "mtime": 1796290765.8579664,
+    "seen": 1796290893.677611,
+    "ast_hash": "c1ce8663e4e8b4589a62d6c517a38a5c",
     "semantic_hash": ""
   },
   "server/src/services/integrations/index.ts": {
@@ -1626,9 +1626,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/api.ts": {
-    "mtime": 1796287966.325283,
-    "seen": 1796288040.1501591,
-    "ast_hash": "7a0e12c6b5de9938e73248da97e083e9",
+    "mtime": 1796290187.1599314,
+    "seen": 1796290385.615883,
+    "ast_hash": "c9f5700ef2148a5473a23b6b5f33ddf5",
     "semantic_hash": ""
   },
   "cms/src/features/catalog/api.ts": {
@@ -2172,9 +2172,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/TimesheetCellDetailModal.tsx": {
-    "mtime": 1796286553.0343857,
-    "seen": 1796287370.48602,
-    "ast_hash": "8b157ffa4cb6b715b9f39fb2db12f53e",
+    "mtime": 1796290303.7040825,
+    "seen": 1796290385.615904,
+    "ast_hash": "c8c02af19cd0404780d2ea0e3e9369f9",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/TimesheetKpiCard.tsx": {
@@ -2262,9 +2262,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/README.md": {
-    "mtime": 1796280701.7343745,
-    "seen": 1796286162.991483,
-    "ast_hash": "3b5789942fcaa2f25fd13149df4f284a",
+    "mtime": 1796290765.8588154,
+    "seen": 1796290893.677506,
+    "ast_hash": "be34862c8cfc154f0fc7b664090798c7",
     "semantic_hash": ""
   },
   "cms/src/features/catalog/README.md": {
@@ -2376,9 +2376,9 @@
     "semantic_hash": ""
   },
   "cms/src/shared/types/hrm.ts": {
-    "mtime": 1796287964.5405376,
-    "seen": 1796288040.150501,
-    "ast_hash": "21e16a20f913c718d04ffaf6e8e3f593",
+    "mtime": 1796290187.159017,
+    "seen": 1796290385.6162088,
+    "ast_hash": "806fdbcc1ff0f1b5c94ad913fa382c87",
     "semantic_hash": ""
   },
   "cms/src/shared/types/orders.ts": {
@@ -2640,15 +2640,15 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/HrmHolidaysTab.tsx": {
-    "mtime": 1796287289.6977966,
-    "seen": 1796287370.4860091,
-    "ast_hash": "f915b4dc36ca52a7af554c57e27d96f4",
+    "mtime": 1796290779.3911784,
+    "seen": 1796290893.6763048,
+    "ast_hash": "a5b3096dc4c31ab167719b1a5f42147a",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/components/MyCalendarSubViews.tsx": {
-    "mtime": 1796287970.9409955,
-    "seen": 1796288040.150177,
-    "ast_hash": "224757532f15f44e39011757c44cb1e4",
+    "mtime": 1796290284.445879,
+    "seen": 1796290385.6158998,
+    "ast_hash": "5e9cf1ae59bb7c1d1687f00443a8188d",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/hooks/useAttendanceTimesheet.ts": {
@@ -2658,9 +2658,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/attendance/hooks/useHrmAttendance.ts": {
-    "mtime": 1796287281.6918828,
-    "seen": 1796287370.486034,
-    "ast_hash": "9fe3ba9d72383382f44ccc10551680d3",
+    "mtime": 1796290726.3196547,
+    "seen": 1796290893.676327,
+    "ast_hash": "0cf859dcf254adf3c1e693d51edd630a",
     "semantic_hash": ""
   },
   "cms/src/features/attendance/myCalendar.constants.ts": {
@@ -3006,9 +3006,9 @@
     "semantic_hash": ""
   },
   "web/src/shared/types/hrm.ts": {
-    "mtime": 1796287913.9324095,
-    "seen": 1796288040.151474,
-    "ast_hash": "84d0f1689df50fc89324318d3d5a15f2",
+    "mtime": 1796290284.4465284,
+    "seen": 1796290385.6170812,
+    "ast_hash": "de9044b21ee3c711fe3ff05755eb9037",
     "semantic_hash": ""
   },
   "web/src/shared/types/index.ts": {
@@ -3486,9 +3486,9 @@
     "semantic_hash": ""
   },
   "web/src/features/attendance/components/MyCalendarDayModal.tsx": {
-    "mtime": 1796287923.710203,
-    "seen": 1796288040.1510699,
-    "ast_hash": "68b9910f772dc828eec12c10f9ddf8c8",
+    "mtime": 1796290284.4445877,
+    "seen": 1796290385.616726,
+    "ast_hash": "3c3f56a150eb87ec5674efb8b24340bf",
     "semantic_hash": ""
   },
   "web/src/features/attendance/components/MyCalendarGrid.tsx": {
@@ -4833,6 +4833,18 @@
     "mtime": 1796287828.0041165,
     "seen": 1796288040.15069,
     "ast_hash": "33f4d87f73d8e38ec40c4b06ec2fcc8a",
+    "semantic_hash": ""
+  },
+  "cms/src/features/attendance/components/HolidayFormModal.tsx": {
+    "mtime": 1796290791.4963305,
+    "seen": 1796290893.676301,
+    "ast_hash": "7311d6cfbab2687984df01650f649a45",
+    "semantic_hash": ""
+  },
+  "server/src/migrations/scripts/20261203000006-holiday-type-and-personal-note-index.ts": {
+    "mtime": 1796290765.8542464,
+    "seen": 1796290893.6767519,
+    "ast_hash": "f5b8862f06ecc3197c7e647b20eef550",
     "semantic_hash": ""
   },
   "cms/package-lock.json": {

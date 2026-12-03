@@ -1143,23 +1143,33 @@
 - `DELETE /api/v1/shifts/handover/:id` (Role `ADMIN`)
   - Admin xóa phiếu bàn giao ca bị lập nhầm trên CMS.
 
-#### D. Cấu hình Ngày Lễ & Nhắc Nhở (`/holidays`)
+#### D. Cấu hình Ngày Lễ, Sự kiện & Nhắc Nhở (`/holidays`)
+- Mỗi ngày (`date`) có tối đa **1 mục chính** (lễ chính thức / sự kiện **hoặc** nhắc nhở đứng riêng). **Nhắc nhở là phần con có thể gắn vào mục lễ / sự kiện của ngày đó**; ở ngày không có lễ / sự kiện vẫn có thể thêm nhắc nhở đứng riêng.
 - `GET /api/v1/holidays`
   - Query: `?year=2026` (mặc định năm hiện tại).
   - Trả về danh sách các ngày lễ, sự kiện và nhắc nhở trong năm (hợp nhất giữa dữ liệu công ty trong DB và lịch lễ Việt Nam theo năm từ API công khai `Nager.Date` + bộ lịch Âm - Dương lịch Việt Nam).
-  - Mỗi phần tử gồm: `{ _id, date, name, note?, type: "OFFICIAL" | "EVENT" | "REMINDER", isOfficialDayOff: boolean, lunarDate? }`.
+  - Mỗi phần tử gồm: `{ _id, date, name, note?, type: "OFFICIAL" | "EVENT" | "REMINDER", isOfficialDayOff: boolean, lunarDate?, reminder: { title, note } | null }`.
     - `OFFICIAL`: Nghỉ lễ chính thức (`isOfficialDayOff: true`, được tính tăng lương khi đi làm / nghỉ hưởng lương theo quy định).
     - `EVENT`: Lễ sự kiện / Kỷ niệm (`isOfficialDayOff: false`, không tính tăng lương).
-    - `REMINDER`: Nhắc nhở (`isOfficialDayOff: false`, ngày làm việc bình thường — HR ghi chú/nhắc nhở truyền xuống nhân sự, không ảnh hưởng công/lương).
+    - `REMINDER`: Nhắc nhở **đứng riêng** (`isOfficialDayOff: false`, ngày làm việc bình thường — HR ghi chú/nhắc nhở truyền xuống nhân sự, không ảnh hưởng công/lương). `name` / `note` chính là tiêu đề / nội dung nhắc nhở; `reminder = null`.
+    - `reminder` (chỉ có ý nghĩa với `OFFICIAL` / `EVENT`): nhắc nhở **con** của ngày lễ / sự kiện, **không** làm thay đổi `type`, `isOfficialDayOff` hay công / lương của ngày đó.
 - `POST /api/v1/holidays/sync-vn` (Role `HR` hoặc `ADMIN`)
-  - Body: `{ "year": 2026 }` — Đồng bộ và lưu lịch ngày lễ Việt Nam của năm đó vào DB công ty.
+  - Body: `{ "year": 2026 }` — Đồng bộ và lưu lịch ngày lễ Việt Nam của năm đó vào DB công ty (lưu kèm `type`). Giữ nguyên nhắc nhở con đã gắn.
 - `POST /api/v1/holidays` (Role `HR` hoặc `ADMIN`)
   - Body: `{ "date": "2026-01-01", "name": "Tết Dương Lịch", "note": "Nghỉ lễ toàn quốc", "type": "OFFICIAL" | "EVENT" | "REMINDER", "isOfficialDayOff"?: boolean }`.
   - Nếu không truyền `type`, mặc định suy từ `isOfficialDayOff` (`true` -> `"OFFICIAL"`, `false` -> `"EVENT"`). Nếu `type === "REMINDER"`, `isOfficialDayOff` luôn là `false`.
+  - `type = "REMINDER"` trên ngày **đã có lễ / sự kiện** (kể cả lễ mặc định VN chưa lưu DB): server **gắn vào ngày đó như nhắc nhở con** (`name` → `reminder.title`, `note` → `reminder.note`), **không** thay thế lễ / sự kiện. Nếu ngày đó đã có nhắc nhở con → `400 DUPLICATE_REMINDER` (dùng `PUT` để sửa).
+  - `type = "REMINDER"` trên ngày trống: tạo nhắc nhở đứng riêng. Trên ngày đã có nhắc nhở đứng riêng → `400 DUPLICATE_HOLIDAY`.
+  - `type = "OFFICIAL" | "EVENT"` trên ngày đang có nhắc nhở đứng riêng: nhắc nhở đó được **giữ lại làm nhắc nhở con** của lễ / sự kiện mới. Ngày đã có lễ / sự kiện lưu trong DB → `400 DUPLICATE_HOLIDAY`.
 - `PUT /api/v1/holidays/:id` (Role `HR` hoặc `ADMIN`)
-  - Body: `{ "date"?: "2026-01-01", "name"?: "...", "note"?: "...", "type"?: "OFFICIAL" | "EVENT" | "REMINDER", "isOfficialDayOff"?: boolean }`.
+  - Body: `{ "date"?: "2026-01-01", "name"?: "...", "note"?: "...", "type"?: "OFFICIAL" | "EVENT" | "REMINDER", "isOfficialDayOff"?: boolean, "reminder"?: { "title": "...", "note": "..." } | null }`.
   - Hỗ trợ sửa cả ngày lễ đã lưu trong DB lẫn ngày lễ mặc định VN (`id` dạng `vn-YYYY-MM-DD`, tự động lưu đè vào DB).
+  - `reminder`: đặt / cập nhật nhắc nhở con của lễ / sự kiện; `null` (hoặc `title` & `note` rỗng) để xóa. Không truyền thì giữ nguyên. Bị bỏ qua khi `type = "REMINDER"`.
+  - Không cho đổi lễ / sự kiện thành `REMINDER` (`400 VALIDATION_ERROR`) để tránh làm mất ngày lễ; muốn nhắc việc thì gắn nhắc nhở con.
+  - Dời `date` sang ngày đã có mục khác → `400 DUPLICATE_HOLIDAY`; dời ngày lễ VN thì ngày VN gốc được ẩn. Nhắc nhở con đi theo ngày lễ khi dời.
 - `DELETE /api/v1/holidays/:id` (Role `HR` hoặc `ADMIN`).
+  - Xóa lễ / sự kiện đang có nhắc nhở con: lễ / sự kiện bị xóa, nhắc nhở con **được giữ lại thành nhắc nhở đứng riêng** của ngày đó. Muốn xóa riêng nhắc nhở con dùng `PUT` với `reminder: null`.
+- Các endpoint khác trả thêm `holiday.reminder` trong `days[].holiday` của `GET /attendance/timesheet` và `GET /attendance/my-calendar`: `{ name, isOfficialDayOff, type, note, reminder: { title, note } | null }`.
 
 #### E. Kiểm tra Phiên bản Build trên Web & CMS (`GET /api/version`)
 - `GET /api/version` (Next.js App Router endpoint trên `web/` và `cms/`, header `Cache-Control: no-store, no-cache, must-revalidate`)

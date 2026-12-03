@@ -68,6 +68,7 @@ export async function buildTimesheet(params: {
               isOfficialDayOff: h.type !== 'REMINDER' && h.isOfficialDayOff !== false,
               type: (h.type as 'OFFICIAL' | 'EVENT' | 'REMINDER') || (h.isOfficialDayOff === false ? 'EVENT' : 'OFFICIAL'),
               note: h.note || '',
+              reminder: h.reminder || null,
             }
           : null,
       };
@@ -545,17 +546,16 @@ export async function getMyAttendanceCalendar(user: any, query: any) {
     );
   }
   const { month, year } = parseMonthYear(query);
+  const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`;
   const [data, personalNotes] = await Promise.all([
     buildTimesheet({ month, year, staffIdFilter: String(user.userId) }),
-    personalNoteRepo.find({ staffId: user.userId }),
+    // Chỉ lấy ghi chú của THÁNG đang xem (khớp index { staffId, date })
+    personalNoteRepo.find({ staffId: user.userId, date: { $regex: `^${monthPrefix}` } }),
   ]);
   const row = data.rows[0] || null;
   if (row?.cells) {
-    const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`;
     for (const n of personalNotes as any[]) {
-      if (String(n.date || '').startsWith(monthPrefix) && row.cells[n.date]) {
-        row.cells[n.date].personalNote = n.note || '';
-      }
+      if (row.cells[n.date]) row.cells[n.date].personalNote = n.note || '';
     }
   }
   const effectiveDepartment = row?.department || (user.role === 'SALES' ? 'SALES' : 'OFFICE');

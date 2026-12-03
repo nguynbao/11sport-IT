@@ -2,12 +2,19 @@ import type { ContractType, Department, StaffUser, UserRole } from "./staff";
 
 export type HolidayType = "OFFICIAL" | "EVENT" | "REMINDER";
 
+/** Nhắc nhở CON gắn vào ngày lễ / sự kiện */
+export interface HolidayReminder {
+  title: string;
+  note: string;
+}
+
 export interface Holiday {
   _id: string;
   date: string;
   name: string;
   note?: string;
   type?: HolidayType;
+  reminder?: HolidayReminder | null;
   isSystemVn?: boolean;
   isOfficialDayOff?: boolean;
   lunarDate?: string;
@@ -234,7 +241,13 @@ export interface TimesheetDay {
   day: number;
   weekday: number;
   isToday: boolean;
-  holiday: { name: string; isOfficialDayOff: boolean; type?: HolidayType; note?: string } | null;
+  holiday: {
+    name: string;
+    isOfficialDayOff: boolean;
+    type?: HolidayType;
+    note?: string;
+    reminder?: HolidayReminder | null;
+  } | null;
 }
 
 export interface TimesheetMonthMeta {
