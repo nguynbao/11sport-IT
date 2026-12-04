@@ -100,7 +100,8 @@ const migration: Migration = {
     const brandByCode = new Map(existingBrands.map((b: any) => [String(b.code || '').toUpperCase(), b]));
     const brandPool = buildBrandSeedList(
       products.map((p: any) => ({
-        brand: p.brandName || p.brand,
+        brand: p.brand,
+        brandName: p.brandName,
         name: p.name,
         categoryId: String(p.categoryId || ''),
       })),
@@ -122,20 +123,25 @@ const migration: Migration = {
       return score(a) - score(b);
     });
 
+    const poolByCode = new Map(brandPool.map((b) => [b.code, b]));
+
     interface PlannedBrand {
       code: string;
       name: string;
       isSystem: boolean;
+      aliases: Set<string>;
       categoryIds: Set<string>;
       existingDoc?: any;
     }
     const plannedBrands = new Map<string, PlannedBrand>();
     for (const b of existingBrands as any[]) {
       const code = String(b.code || '').toUpperCase();
+      const seedAliases = poolByCode.get(code)?.aliases || [];
       plannedBrands.set(code, {
         code,
         name: String(b.name || ''),
         isSystem: Boolean(b.isSystem || code === NO_BRAND_CODE),
+        aliases: new Set([...(b.aliases || []), ...seedAliases].filter(Boolean)),
         categoryIds: new Set((b.categoryIds || []).map(String)),
         existingDoc: b,
       });
@@ -145,6 +151,7 @@ const migration: Migration = {
         code: NO_BRAND_CODE,
         name: SYSTEM_BRAND_NAME,
         isSystem: true,
+        aliases: new Set(SYSTEM_BRAND_ALIASES),
         categoryIds: new Set(),
       });
     }
@@ -182,16 +189,19 @@ const migration: Migration = {
       const cid = String(p.categoryId || '');
       const cateCode = catSkuMap.get(cid) || 'X';
 
-      // Brand
+      // Brand (không khoá cứng NN để còn nhận diện lại brand thật nếu bị gán nhầm trước đây)
       let bCode = '';
       let bName = '';
       const existingBCode = String(p.brandCode || '').toUpperCase();
-      if (existingBCode && isValidSkuPart(existingBCode, 'brand')) {
+      if (existingBCode && existingBCode !== NO_BRAND_CODE && isValidSkuPart(existingBCode, 'brand')) {
         const bDoc = (p.brandId && brandById.get(String(p.brandId))) || brandByCode.get(existingBCode);
         bCode = existingBCode;
-        bName = bCode === NO_BRAND_CODE ? '' : String(bDoc?.name || p.brandName || p.brand || existingBCode).trim();
+        bName = String(bDoc?.name || p.brandName || p.brand || existingBCode).trim();
       } else {
-        const resolved = resolveBrandForProduct({ brand: p.brandName || p.brand, name: p.name }, brandPool);
+        const resolved = resolveBrandForProduct(
+          { brand: p.brand, brandName: p.brandName, name: p.name },
+          brandPool
+        );
         if (resolved.brand) {
           bCode = resolved.brand.code;
           bName = resolved.brand.name;
@@ -206,6 +216,7 @@ const migration: Migration = {
           code: bCode,
           name: bName || bCode,
           isSystem: bCode === NO_BRAND_CODE,
+          aliases: new Set(poolByCode.get(bCode)?.aliases || []),
           categoryIds: new Set(cid ? [cid] : []),
         });
       } else if (cid && bCode !== NO_BRAND_CODE) {
@@ -214,7 +225,8 @@ const migration: Migration = {
 
       // Version
       const hasValidVc = Boolean(p.versionCode && isValidSkuPart(String(p.versionCode).toUpperCase(), 'version'));
-      const prop = proposeVersion(String(p.name || ''), bCode === NO_BRAND_CODE ? null : { name: bName, aliases: [] });
+      const brandAliases = plannedBrands.get(bCode) ? Array.from(plannedBrands.get(bCode)!.aliases) : [];
+      const prop = proposeVersion(String(p.name || ''), bCode === NO_BRAND_CODE ? null : { name: bName, aliases: brandAliases });
       const versionName = hasValidVc ? String(p.versionName || p.name || '').trim() : prop.versionName;
       let baseVc = hasValidVc ? String(p.versionCode).toUpperCase() : prop.versionCode;
       if (!/[A-Z]/.test(baseVc)) baseVc = `${baseVc.slice(0, 5)}V`;
@@ -601,18 +613,23 @@ const migration: Migration = {
         if (pb.existingDoc) {
           const prevCats = (pb.existingDoc.categoryIds || []).map(String);
           const mergedCats = Array.from(new Set([...prevCats, ...pb.categoryIds]));
-          if (!pb.isSystem && mergedCats.length !== prevCats.length) {
+          const prevAliases = (pb.existingDoc.aliases || []).map(String);
+          const mergedAliases = Array.from(new Set([...prevAliases, ...pb.aliases]));
+          if (!pb.isSystem && (mergedCats.length !== prevCats.length || mergedAliases.length !== prevAliases.length)) {
             await saveBackupBatch([
               { __migrationName: NAME, kind: 'replace', collection: 'brands', docId: pb.existingDoc._id, originalDoc: snapshot(pb.existingDoc) },
             ]);
-            await brandCol.updateOne({ _id: pb.existingDoc._id }, { $set: { categoryIds: mergedCats, updatedAt: now } });
+            await brandCol.updateOne(
+              { _id: pb.existingDoc._id },
+              { $set: { categoryIds: mergedCats, aliases: mergedAliases, updatedAt: now } }
+            );
           }
         } else {
           const ins = await brandCol.insertOne({
             code: pb.code,
             name: pb.name,
             status: 'ACTIVE',
-            aliases: pb.isSystem ? SYSTEM_BRAND_ALIASES : [],
+            aliases: pb.isSystem ? SYSTEM_BRAND_ALIASES : Array.from(pb.aliases),
             categoryIds: pb.isSystem ? [] : Array.from(pb.categoryIds),
             isSystem: pb.isSystem,
             createdAt: now,

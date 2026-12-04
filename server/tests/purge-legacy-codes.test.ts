@@ -512,5 +512,26 @@ describe('v5.2: Xoá mã cũ & tự động đồng bộ mã mới xuyên suốt
       expect(sh.discrepancies[0].productCode).toBe('GASCGR12RD40');
       expect((sh.discrepancies[0] as any).legacyCode).toBeUndefined();
     });
+
+    it('Đổi color hoặc size trên biến thể (giữ nguyên mã gốc) -> tự đồng bộ variantCode & barcode mới', async () => {
+      const patchRes = await request(app)
+        .patch(`/api/v1/products/${prodId}/variants`)
+        .send({
+          fromVariantCode: 'GASCGR12RD40',
+          color: 'Xanh Dương',
+          colorCode: 'XD',
+          size: '41',
+        });
+      expect(patchRes.status).toBe(200);
+      expect(patchRes.body.data.code).toBe('GASCGR12');
+      expect(patchRes.body.data.variants[0].variantCode).toBe('GASCGR12XD41');
+
+      const [rc] = await importReceiptRepo.find({});
+      expect(rc.items[0].variantCode).toBe('GASCGR12XD41');
+      expect(rc.items[0].barcode).toBe('GASCGR12XD41');
+
+      const [sh] = await shiftHandoverRepo.find({});
+      expect(sh.discrepancies[0].productCode).toBe('GASCGR12XD41');
+    });
   });
 });

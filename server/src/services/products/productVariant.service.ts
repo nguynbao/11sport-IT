@@ -210,10 +210,15 @@ export async function buildPatchedVariantsForProduct(
   }
 
   let finalVariants: any[];
+  const variantCodeRenames: { oldVariantCode: string; newVariantCode: string }[] = [];
   if (newScheme) {
     const prepared = prepareSchemeVariants(product.code, working, []);
     finalVariants = prepared.map((v) => {
       const nextCode = v.variantCode;
+      const prevCode = String(v._prevVariantCode || '').trim().toUpperCase();
+      if (prevCode && nextCode && prevCode !== nextCode) {
+        variantCodeRenames.push({ oldVariantCode: prevCode, newVariantCode: nextCode });
+      }
       const { _prevVariantCode, _hasExplicitCC, sizeCode, ...rest } = v;
       return {
         ...rest,
@@ -240,6 +245,10 @@ export async function buildPatchedVariantsForProduct(
   } else {
     finalVariants = working.map((v) => {
       const nextCode = generateVariantProductCode(product.code, v.color, v.size);
+      const prevCode = String(v._prevVariantCode || '').trim().toUpperCase();
+      if (prevCode && nextCode && prevCode !== nextCode) {
+        variantCodeRenames.push({ oldVariantCode: prevCode, newVariantCode: nextCode });
+      }
       const { _prevVariantCode, _hasExplicitCC, ...rest } = v;
       return {
         ...rest,
@@ -250,7 +259,10 @@ export async function buildPatchedVariantsForProduct(
     });
   }
 
-  return summarizeVariants(finalVariants, product.code, { newScheme });
+  return {
+    ...summarizeVariants(finalVariants, product.code, { newScheme }),
+    variantCodeRenames,
+  };
 }
 
 // PATCH /api/v1/products/:id/variants (v5.0) — sửa color / size / colorCode / giá của biến thể
@@ -457,7 +469,7 @@ export async function updateProductVariant(ctx: ServiceContext, id: string, body
       stock: sum.stock,
     } as any);
     if (updated && hasProductCodesChanged(product, updated)) {
-      await syncProductReferencesAfterRecode(product, updated);
+      await syncProductReferencesAfterRecode(product, updated, { variantRenames: sum.variantCodeRenames });
     }
     const updatedFloors = getFloorStocks(updated);
     return ok({

@@ -966,9 +966,9 @@
     "semantic_hash": ""
   },
   "server/src/shared/brandVersion.ts": {
-    "mtime": 1796280690.0152428,
-    "seen": 1796286162.989743,
-    "ast_hash": "efcc352718d4739cad843f0074bbdc2e",
+    "mtime": 1796375322.791965,
+    "seen": 1796375431.666173,
+    "ast_hash": "83023e8a18bd397a478a88db8653b44b",
     "semantic_hash": ""
   },
   "server/src/shared/date.ts": {
@@ -996,9 +996,9 @@
     "semantic_hash": ""
   },
   "server/src/shared/productCode.ts": {
-    "mtime": 1796280690.018092,
-    "seen": 1796286162.989771,
-    "ast_hash": "c417db8458a868e55a406754ba9e71bf",
+    "mtime": 1796375321.2815733,
+    "seen": 1796375431.66633,
+    "ast_hash": "dfd5e67f634a90962ee3565def235914",
     "semantic_hash": ""
   },
   "server/src/shared/search.ts": {
@@ -1098,9 +1098,9 @@
     "semantic_hash": ""
   },
   "server/src/services/catalog/productScheme.service.ts": {
-    "mtime": 1796373121.6239655,
-    "seen": 1796373767.788469,
-    "ast_hash": "955f461fedcf10758e7286b475653ccc",
+    "mtime": 1796375585.9178517,
+    "seen": 1796375652.25721,
+    "ast_hash": "39d51afcf1c0ce063d34493a3e0ed8ca",
     "semantic_hash": ""
   },
   "server/src/services/catalog/recode.service.ts": {
@@ -1296,15 +1296,15 @@
     "semantic_hash": ""
   },
   "server/src/services/products/product.service.ts": {
-    "mtime": 1796373171.4371276,
-    "seen": 1796373767.788577,
-    "ast_hash": "14d5d2262d8b30e2a39b0a1bd52e8e07",
+    "mtime": 1796375598.8821762,
+    "seen": 1796375652.257447,
+    "ast_hash": "464da9f05c55c609d3e829db71a930e8",
     "semantic_hash": ""
   },
   "server/src/services/products/productVariant.service.ts": {
-    "mtime": 1796373176.6880305,
-    "seen": 1796373767.7885802,
-    "ast_hash": "ab5285119e90d7bd15bafeb2bb2d5dcd",
+    "mtime": 1796375674.1448324,
+    "seen": 1796375710.7043772,
+    "ast_hash": "a0ac9b4a7620d47db15dcc54007bde89",
     "semantic_hash": ""
   },
   "server/src/services/promotions/index.ts": {
@@ -4860,15 +4860,15 @@
     "semantic_hash": ""
   },
   "server/src/migrations/scripts/20261204000001-purge-legacy-product-codes.ts": {
-    "mtime": 1796373578.2469869,
-    "seen": 1796373767.7882261,
-    "ast_hash": "c6cfa4e2116e88f6461d39360ea9e9b6",
+    "mtime": 1796375232.6414924,
+    "seen": 1796375431.665699,
+    "ast_hash": "6f4e5f3968c9d353e142c7877618b896",
     "semantic_hash": ""
   },
   "server/tests/purge-legacy-codes.test.ts": {
-    "mtime": 1796373579.6231828,
-    "seen": 1796373767.788728,
-    "ast_hash": "12e7c5f1a5a2b4e20c20dbe9e8a9e9c8",
+    "mtime": 1796375588.8032324,
+    "seen": 1796375652.2576718,
+    "ast_hash": "f965ae8041d5c5842d010e03d15b805b",
     "semantic_hash": ""
   },
   "cms/package-lock.json": {

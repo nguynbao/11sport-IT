@@ -1072,6 +1072,7 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
     const hasFloorEdit = stockFloor1 !== undefined || stockFloor2 !== undefined;
     const hasStockEdit = stock !== undefined && Number(stock) !== balanceBefore;
 
+    let variantCodeRenames: { oldVariantCode: string; newVariantCode: string }[] = [];
     if (hasVariantsEdit || hasFloorEdit || hasStockEdit) {
       if (!allowDirectStock) {
         throw new ApiError(
@@ -1106,6 +1107,7 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
         updateData.stockFloor1 = sum.stockFloor1;
         updateData.stockFloor2 = sum.stockFloor2;
         updateData.stock = sum.stock;
+        variantCodeRenames = sum.variantCodeRenames;
       } else if (hasFloorEdit) {
         const nextF1 =
           stockFloor1 !== undefined ? Math.round(Number(stockFloor1)) : currentFloors.stockFloor1;
@@ -1321,7 +1323,7 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
 
     // Đồng bộ toàn bộ 6 bảng liên quan (orders, stockmovements, importreceipts, returnexchanges, promotions, shifthandovers) nếu mã gốc hoặc mã con đổi
     if (updated && hasProductCodesChanged(product, updated)) {
-      await syncProductReferencesAfterRecode(product, updated);
+      await syncProductReferencesAfterRecode(product, updated, { variantRenames: variantCodeRenames });
     }
 
     // Đồng bộ tên / đơn vị / category lên các bút toán Sổ kho liên quan nếu có thay đổi

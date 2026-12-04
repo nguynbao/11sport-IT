@@ -550,10 +550,12 @@ export function hasProductCodesChanged(oldProduct: any, updatedProduct: any): bo
   for (const v of (oldProduct.variants || []) as any[]) {
     oldVars.set(buildVariantKey(v.color, v.size), String(v.variantCode || '').trim().toUpperCase());
   }
+  const nextVars = new Map<string, string>();
   for (const v of (updatedProduct.variants || []) as any[]) {
-    const k = buildVariantKey(v.color, v.size);
-    const nextVc = String(v.variantCode || '').trim().toUpperCase();
-    if (oldVars.has(k) && oldVars.get(k) !== nextVc) return true;
+    nextVars.set(buildVariantKey(v.color, v.size), String(v.variantCode || '').trim().toUpperCase());
+  }
+  for (const [k, oldVc] of oldVars) {
+    if (!nextVars.has(k) || nextVars.get(k) !== oldVc) return true;
   }
   return false;
 }
@@ -562,7 +564,11 @@ export function hasProductCodesChanged(oldProduct: any, updatedProduct: any): bo
  * Đồng bộ toàn bộ 6 bảng liên quan (orders, stockmovements, importreceipts, returnexchanges, promotions, shifthandovers)
  * khi sản phẩm đổi mã gốc (code) hoặc mã con (variantCode). Không lưu lại mã cũ.
  */
-export async function syncProductReferencesAfterRecode(oldProduct: any, updatedProduct: any) {
+export async function syncProductReferencesAfterRecode(
+  oldProduct: any,
+  updatedProduct: any,
+  opts?: { variantRenames?: { oldVariantCode: string; newVariantCode: string }[] }
+) {
   if (!oldProduct || !updatedProduct) return;
   const prodId = String(updatedProduct._id);
   const oldCode = String(oldProduct.code || '').trim().toUpperCase();
@@ -572,6 +578,7 @@ export async function syncProductReferencesAfterRecode(oldProduct: any, updatedP
   const variantCodeByKey = new Map<string, string>();
   const variantCodeMap = new Map<string, string>();
   const oldVariantByKey = new Map<string, string>();
+  const newVariantByKey = new Map<string, string>();
   for (const v of (oldProduct.variants || []) as any[]) {
     const k = buildVariantKey(v.color, v.size);
     if (v.variantCode) oldVariantByKey.set(k, String(v.variantCode).trim().toUpperCase());
@@ -581,8 +588,29 @@ export async function syncProductReferencesAfterRecode(oldProduct: any, updatedP
     const vc = String(v.variantCode || '').trim().toUpperCase();
     if (vc) {
       variantCodeByKey.set(k, vc);
+      newVariantByKey.set(k, vc);
       const oldVc = oldVariantByKey.get(k);
       if (oldVc && oldVc !== vc) variantCodeMap.set(oldVc, vc);
+    }
+  }
+  for (const r of opts?.variantRenames || []) {
+    const oldVc = String(r.oldVariantCode || '').trim().toUpperCase();
+    const nextVc = String(r.newVariantCode || '').trim().toUpperCase();
+    if (oldVc && nextVc && oldVc !== nextVc) {
+      variantCodeMap.set(oldVc, nextVc);
+    }
+  }
+  const unmatchedOld = ((oldProduct.variants || []) as any[])
+    .filter((v) => !newVariantByKey.has(buildVariantKey(v.color, v.size)) && v.variantCode)
+    .map((v) => String(v.variantCode).trim().toUpperCase());
+  const unmatchedNew = ((updatedProduct.variants || []) as any[])
+    .filter((v) => !oldVariantByKey.has(buildVariantKey(v.color, v.size)) && v.variantCode)
+    .map((v) => String(v.variantCode).trim().toUpperCase());
+  if (unmatchedOld.length > 0 && unmatchedOld.length === unmatchedNew.length) {
+    for (let i = 0; i < unmatchedOld.length; i++) {
+      if (unmatchedOld[i] !== unmatchedNew[i] && !variantCodeMap.has(unmatchedOld[i])) {
+        variantCodeMap.set(unmatchedOld[i], unmatchedNew[i]);
+      }
     }
   }
 
@@ -634,9 +662,15 @@ export async function syncProductReferencesAfterRecode(oldProduct: any, updatedP
     let changed = false;
     const nextItems = (rec.items || []).map((it: any) => {
       const upperVar = String(it?.variantCode || '').trim().toUpperCase();
-      if (isMatchLine(it) || variantCodeMap.has(upperVar)) {
+      const upperBarcode = String(it?.barcode || '').trim().toUpperCase();
+      if (isMatchLine(it) || variantCodeMap.has(upperVar) || variantCodeMap.has(upperBarcode)) {
         const vKey = buildVariantKey(it.color, it.size);
-        const nextVarCode = variantCodeMap.get(upperVar) || variantCodeByKey.get(vKey) || it.variantCode || '';
+        const nextVarCode =
+          variantCodeMap.get(upperVar) ||
+          variantCodeMap.get(upperBarcode) ||
+          variantCodeByKey.get(vKey) ||
+          it.variantCode ||
+          '';
         const nextBarcode = nextVarCode || newCode;
         if (
           it.productCode !== newCode ||
