@@ -52,8 +52,7 @@ export default function ProductCodeCreatorPreview({
                 {isEditing && editingProduct && preview.code !== editingProduct.code && (
                   <p className="text-[11px] text-brand-ink font-semibold">
                     ℹ️ Mã gốc sẽ đổi từ <strong className="font-mono">{editingProduct.code}</strong> sang{" "}
-                    <strong className="font-mono">{preview.code}</strong> (mã cũ được tự động lưu vào{" "}
-                    <code className="font-mono">legacyCode</code> để vẫn quét được tem cũ).
+                    <strong className="font-mono">{preview.code}</strong> (toàn bộ đơn hàng và chứng từ kho sẽ tự động cập nhật sang mã mới).
                   </p>
                 )}
               </div>

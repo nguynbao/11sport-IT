@@ -14,9 +14,6 @@ export interface IImportReceiptItem {
   stt: number;
   productId?: string;
   productCode: string;
-  /** v5.0: mã cũ trước chuẩn hoá */
-  legacyCode?: string;
-  legacyVariantCode?: string;
   /** Mã con riêng theo thuộc tính (Màu, Size): [Mã gốc][MÀU][SIZE] (VD: GASIA221401DO38) */
   variantCode?: string;
   productName: string;
@@ -80,8 +77,6 @@ const ImportReceiptItemSchema = new Schema<IImportReceiptItem>(
     stt: { type: Number, required: true },
     productId: { type: String, default: '' },
     productCode: { type: String, required: true },
-    legacyCode: { type: String },
-    legacyVariantCode: { type: String },
     variantCode: { type: String, default: '' },
     productName: { type: String, required: true },
     brand: { type: String, default: '' },

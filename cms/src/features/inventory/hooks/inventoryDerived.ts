@@ -98,7 +98,6 @@ export function useInventoryDerived(deps: {
     if (!search.trim()) return byFloor;
     return filterAndRankBySearch(byFloor, search, (p) => [
       { text: p.code, weight: 1.5 },
-      { text: p.legacyCode, weight: 1.2 },
       { text: p.brandName || p.brand, weight: 1.1 },
       { text: p.versionName, weight: 1.2 },
       { text: p.name, weight: 1.3 },

@@ -414,11 +414,7 @@ export async function prepareReturnExchangeCalculation(body: any) {
           cachedAllProducts = await productRepo.find({});
         }
         for (const p of cachedAllProducts) {
-          if (
-            String(p.barcode || '').trim().toUpperCase() === upperLookup ||
-            String((p as any).legacyCode || '').trim().toUpperCase() === upperLookup ||
-            ((p as any).legacyCodes || []).some((c: any) => String(c || '').toUpperCase() === upperLookup)
-          ) {
+          if (String(p.barcode || '').trim().toUpperCase() === upperLookup) {
             product = p;
             break;
           }
@@ -426,9 +422,7 @@ export async function prepareReturnExchangeCalculation(body: any) {
           const childVar = pFloors.variants.find(
             (v) =>
               String(v.variantCode || '').trim().toUpperCase() === upperLookup ||
-              String(v.barcode || '').trim().toUpperCase() === upperLookup ||
-              String(v.legacyVariantCode || '').trim().toUpperCase() === upperLookup ||
-              (v.legacyVariantCodes || []).some((c: any) => String(c || '').toUpperCase() === upperLookup)
+              String(v.barcode || '').trim().toUpperCase() === upperLookup
           );
           if (childVar) {
             product = p;

@@ -7,8 +7,6 @@ export interface ScannableProduct {
   code?: string;
   barcode?: string;
   versionCode?: string;
-  legacyCode?: string;
-  legacyCodes?: string[];
   stockFloor1?: number;
   stockFloor2?: number;
   stock?: number;
@@ -18,8 +16,6 @@ export interface ScannableProduct {
     size: string;
     variantCode?: string;
     barcode?: string;
-    legacyVariantCode?: string;
-    legacyVariantCodes?: string[];
     stockFloor1: number;
     stockFloor2: number;
     stock: number;
@@ -63,18 +59,11 @@ export function findProductAndVariantByScannedBarcode<
     return undefined;
   }
 
-  // 0. v5.0: khớp CHÍNH XÁC mã con do server sinh hoặc mã con cũ (legacyVariantCode/s) trước mọi suy luận
+  // 0. v5.0: khớp CHÍNH XÁC mã con do server sinh trước mọi suy luận
   for (const p of products) {
     for (const v of p.variants || []) {
       const serverCode = v.variantCode || v.barcode || "";
-      if (
-        exactCodeMatch(rawScanned, [
-          v.variantCode,
-          v.barcode,
-          v.legacyVariantCode,
-          ...(v.legacyVariantCodes || []),
-        ])
-      ) {
+      if (exactCodeMatch(rawScanned, [v.variantCode, v.barcode])) {
         return {
           product: p,
           matchedVariant: {
@@ -87,21 +76,18 @@ export function findProductAndVariantByScannedBarcode<
     }
   }
 
-  // 1. Khớp Mã con (variantCode) của từng thuộc tính (color, size) — hỗ trợ cả mã rút gọn & mã đầy đủ (tem cũ)
+  // 1. Khớp Mã con (variantCode) của từng thuộc tính (color, size)
   for (const p of products) {
     if (Array.isArray(p.variants) && p.variants.length > 0) {
       const isNewScheme = Boolean(String(p.versionCode || "").trim());
       for (const v of p.variants) {
-        // Sản phẩm mã mới: KHÔNG tự sinh mã ở client — chỉ dùng mã server + mã cũ
         const compactCode = isNewScheme ? "" : generateVariantProductCode(p.code, v.color, v.size);
         const fullCode = isNewScheme ? "" : cleanBarcodeCode(`${p.code || ""}${v.color || ""}${v.size || ""}`);
         const vCode = v.variantCode || v.barcode || compactCode;
-        const legacyCodes = [v.legacyVariantCode, ...(v.legacyVariantCodes || [])].filter(Boolean) as string[];
         if (
           (vCode && isScannedCodeMatch(rawScanned, vCode, v.barcode || vCode)) ||
           (compactCode && isScannedCodeMatch(rawScanned, compactCode)) ||
-          (fullCode && isScannedCodeMatch(rawScanned, fullCode)) ||
-          legacyCodes.some((lc) => isScannedCodeMatch(rawScanned, lc))
+          (fullCode && isScannedCodeMatch(rawScanned, fullCode))
         ) {
           return {
             product: p,
@@ -116,14 +102,10 @@ export function findProductAndVariantByScannedBarcode<
     }
   }
 
-  // 2. Khớp Mã gốc của sản phẩm (kể cả mã cũ legacyCode/legacyCodes)
+  // 2. Khớp Mã gốc của sản phẩm
   const exactRoot =
-    products.find((p) => exactCodeMatch(rawScanned, [p.code, p.barcode, p.legacyCode, ...(p.legacyCodes || [])])) ||
-    products.find(
-      (p) =>
-        isScannedCodeMatch(rawScanned, p.code, p.barcode) ||
-        [p.legacyCode, ...(p.legacyCodes || [])].some((lc) => Boolean(lc) && isScannedCodeMatch(rawScanned, lc))
-    );
+    products.find((p) => exactCodeMatch(rawScanned, [p.code, p.barcode])) ||
+    products.find((p) => isScannedCodeMatch(rawScanned, p.code, p.barcode));
   if (exactRoot) {
     const singleVariant =
       Array.isArray(exactRoot.variants) && exactRoot.variants.length === 1

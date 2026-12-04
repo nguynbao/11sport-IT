@@ -39,9 +39,9 @@ export async function ensureStandardProductCodesMigrated(): Promise<void> {
         productRepo.find({}),
         importReceiptRepo.find({}),
       ]);
-      // v5.0: KHÔNG đụng tới sản phẩm theo quy chuẩn mã mới (có brandId/versionCode/legacyCode) —
+      // v5.0: KHÔNG đụng tới sản phẩm theo quy chuẩn mã mới (có brandId/versionCode) —
       // trước đây hàm này ép mọi mã không theo dạng [A-Z][6 số] về mã cũ (lỗi "bắt về mã cũ").
-      const isModern = (p: any) => Boolean(p?.versionCode || p?.brandId || p?.legacyCode);
+      const isModern = (p: any) => Boolean(p?.versionCode || p?.brandId || (p?.code && !isStandardSixDigitProductCode(p.code)));
       const products = allProducts.filter((p) => !isModern(p));
       const modernCodes = new Set<string>();
       for (const p of allProducts as any[]) {

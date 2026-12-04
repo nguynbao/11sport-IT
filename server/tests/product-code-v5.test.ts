@@ -539,9 +539,9 @@ describe('v5.0 Mã sản phẩm Cate + Brand + Version (AC1–AC4)', () => {
     expect(adjMove.warehouseLocation).toBe('FLOOR_2');
   });
 
-  it('Bổ sung 4: PATCH /api/v1/products/:id/variants sửa color/size/colorCode -> sinh lại variantCode mới, lưu mã cũ vào legacyVariantCodes & legacyVariantCode', async () => {
+  it('Bổ sung 4: PATCH /api/v1/products/:id/variants sửa color/size/colorCode -> sinh lại variantCode mới, không lưu mã cũ', async () => {
     // Ban đầu biến thể Hồng/39 có mã GASCSSFF4HO39
-    // Lần sửa 1: đổi colorCode sang HG và size sang 39.5 -> mã mới GASCSSFF4HG395, mã cũ GASCSSFF4HO39 vào legacyVariantCode & legacyVariantCodes
+    // Lần sửa 1: đổi colorCode sang HP và size sang 39.5 -> mã mới GASCSSFF4HP395, không lưu legacyVariantCode
     const patch1 = await request(app)
       .patch(`/api/v1/products/${productId}/variants`)
       .send({
@@ -558,11 +558,11 @@ describe('v5.0 Mã sản phẩm Cate + Brand + Version (AC1–AC4)', () => {
     const v1 = patch1.body.data.variants.find((v: any) => v.variantCode === 'GASCSSFF4HP395');
     expect(v1).toBeTruthy();
     expect(v1.barcode).toBe('GASCSSFF4HP395');
-    expect(v1.legacyVariantCode).toBe('GASCSSFF4HO39');
-    expect(v1.legacyVariantCodes).toContain('GASCSSFF4HO39');
+    expect(v1.legacyVariantCode).toBeUndefined();
+    expect(v1.legacyVariantCodes).toBeUndefined();
     expect(v1.stockFloor2).toBe(4);
 
-    // Lần sửa 2: đổi size sang 40 -> mã mới GASCSSFF4HP40, legacyVariantCode giữ GASCSSFF4HO39, legacyVariantCodes có cả GASCSSFF4HO39 và GASCSSFF4HP395
+    // Lần sửa 2: đổi size sang 40 -> mã mới GASCSSFF4HP40, không giữ mã cũ
     const patch2 = await request(app)
       .patch(`/api/v1/products/${productId}/variants`)
       .send({
@@ -572,22 +572,19 @@ describe('v5.0 Mã sản phẩm Cate + Brand + Version (AC1–AC4)', () => {
     expect(patch2.status).toBe(200);
     const v2 = patch2.body.data.variants.find((v: any) => v.variantCode === 'GASCSSFF4HP40');
     expect(v2).toBeTruthy();
-    expect(v2.legacyVariantCode).toBe('GASCSSFF4HO39');
-    expect(v2.legacyVariantCodes).toEqual(expect.arrayContaining(['GASCSSFF4HO39', 'GASCSSFF4HP395']));
+    expect(v2.legacyVariantCode).toBeUndefined();
+    expect(v2.legacyVariantCodes).toBeUndefined();
 
-    // Quét cả 2 mã cũ và mã mới đều ra đúng biến thể
+    // Mã cũ không còn tra cứu được; chỉ quét được theo mã mới
     const scanOld1 = await request(app).get('/api/v1/products/lookup?code=GASCSSFF4HO39');
-    expect(scanOld1.status).toBe(200);
-    expect(scanOld1.body.data.matchedBy).toBe('LEGACY_VARIANT_CODE');
-    expect(scanOld1.body.data.variant.variantCode).toBe('GASCSSFF4HP40');
+    expect(scanOld1.status).toBe(404);
 
     const scanOld2 = await request(app).get('/api/v1/products/lookup?code=GASCSSFF4HP395');
-    expect(scanOld2.status).toBe(200);
-    expect(scanOld2.body.data.matchedBy).toBe('LEGACY_VARIANT_CODE');
-    expect(scanOld2.body.data.variant.variantCode).toBe('GASCSSFF4HP40');
+    expect(scanOld2.status).toBe(404);
 
     const scanNew = await request(app).get('/api/v1/products/lookup?code=GASCSSFF4HP40');
     expect(scanNew.status).toBe(200);
     expect(scanNew.body.data.matchedBy).toBe('VARIANT_CODE');
+    expect(scanNew.body.data.variant.variantCode).toBe('GASCSSFF4HP40');
   });
 });

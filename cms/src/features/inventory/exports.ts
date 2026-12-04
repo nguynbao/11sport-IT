@@ -51,7 +51,6 @@ export function exportProducts(products: Product[], opts: { hideCost?: boolean }
   const cols: ExcelColumn<Product>[] = [
     { header: "STT", value: (_, i) => i + 1, format: "int", width: 6 },
     { header: "Mã hàng (Chung)", value: (p) => p.code },
-    { header: "Mã cũ", value: (p) => p.legacyCode || "", width: 16 },
     { header: "Tên sản phẩm", value: (p) => p.name, width: 42 },
     { header: "Hãng", value: (p) => p.brandName || p.brand || "", width: 14 },
     { header: "Mã hãng", value: (p) => p.brandCode || "", width: 9 },
@@ -104,7 +103,6 @@ export function exportProducts(products: Product[], opts: { hideCost?: boolean }
     { header: "Giá niêm yết hiệu lực", value: (r) => variantEffectiveSellingPrice(r.p, r.v), format: "money" },
     { header: "Giá vốn riêng", value: (r) => (Number(r.v.costPrice) > 0 ? Number(r.v.costPrice) : null), format: "money" },
     { header: "Giá vốn hiệu lực", value: (r) => variantEffectiveCostPrice(r.p, r.v), format: "money" },
-    { header: "Mã con cũ", value: (r) => r.v.legacyVariantCode || "", width: 22 },
   ];
   const costHeaders = new Set(["Giá vốn", "Lãi gộp / SP", "Giá trị tồn (giá vốn)", "Giá vốn riêng", "Giá vốn hiệu lực"]);
   const finalCols = opts.hideCost ? cols.filter((c) => !costHeaders.has(c.header)) : cols;

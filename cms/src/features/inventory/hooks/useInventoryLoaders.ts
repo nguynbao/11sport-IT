@@ -50,8 +50,6 @@ export function useInventoryLoaders(state: InventoryState) {
     };
     [...products, ...allCatalogProducts].forEach((p) => {
       add(p.code, p);
-      add(p.legacyCode, p);
-      (p.legacyCodes || []).forEach((c) => add(c, p));
     });
     return m;
   }, [products, allCatalogProducts]);

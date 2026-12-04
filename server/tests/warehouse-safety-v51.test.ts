@@ -63,7 +63,7 @@ describe('v5.1 Warehouse Safety, Sequential Codes, Soft-Delete & Scrypt Password
     expect(verifyPassword('Secret123', reloaded!.passwordHash)).toBe(true);
   });
 
-  it('nextSequentialRefCode & normalizeVariants: không kẹt mã PXK-0021 khi khuyết số và giữ legacyVariantCodes', () => {
+  it('nextSequentialRefCode & normalizeVariants: không kẹt mã PXK-0021 khi khuyết số và chuẩn hoá variantCode không lưu legacy', () => {
     const existingPxk = Array.from({ length: 20 }, (_, i) =>
       `PXK-${String(i + 4).padStart(4, '0')}`
     ); // PXK-0004 .. PXK-0023 (20 mã, thiếu 0001..0003)
@@ -87,8 +87,8 @@ describe('v5.1 Warehouse Safety, Sequential Codes, Soft-Delete & Scrypt Password
       { newScheme: true }
     );
     expect(normalized[0].variantCode).toBe('VPIKDY119076CA');
-    expect(normalized[0].legacyVariantCode).toBe('VPIKDY119076CAFE');
-    expect(normalized[0].legacyVariantCodes).toContain('VPIKDY119076CAFE');
+    expect((normalized[0] as any).legacyVariantCode).toBeUndefined();
+    expect((normalized[0] as any).legacyVariantCodes).toBeUndefined();
   });
 
   it('resolveExistingVariantSpec: trả hàng đơn cũ khớp biến thể đã đổi tên, không tạo biến thể ma', () => {

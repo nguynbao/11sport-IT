@@ -83,11 +83,6 @@ export function ProductCatalogMobileCards({ vm }: { vm: ProductCatalogViewModel 
                   {p.code}
                 </span>
               </div>
-              {p.legacyCode && p.legacyCode !== p.code && (
-                <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                  Cũ: {p.legacyCode}
-                </span>
-              )}
             </div>
 
             {/* 2. Tên sản phẩm + Ghi chú */}

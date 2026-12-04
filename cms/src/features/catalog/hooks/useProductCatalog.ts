@@ -183,7 +183,6 @@ export function useProductCatalog() {
     if (!debouncedSearch.trim()) return filtered;
     return filterAndRankBySearch(filtered, debouncedSearch, (p) => [
       { text: p.code, weight: 1.6 },
-      { text: p.legacyCode, weight: 1.3 },
       { text: p.name, weight: 1.4 },
       { text: p.versionName, weight: 1.3 },
       { text: p.versionCode, weight: 1.3 },
