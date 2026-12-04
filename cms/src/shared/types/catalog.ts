@@ -102,6 +102,7 @@ export interface Product {
   linkedRetailProducts?: LinkedRetailProductSummary[];
   /** Ghi chú sản phẩm */
   note?: string;
+  status?: "ACTIVE" | "INACTIVE";
 }
 
 export interface StockMovement {

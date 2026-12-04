@@ -28,6 +28,7 @@ export type SubTab = "PRODUCTS" | "TRANSFER" | "HISTORY" | "REPORT";
 export type HistoryView = "IMPORTS" | "MOVEMENTS" | "TRANSFERS";
 export type ActiveWarehouseTab = "FLOOR_1" | "FLOOR_2" | "ALL";
 export type QuickStockFilter = "ALL" | "IN_STOCK" | "ZERO_STOCK" | "MISSING_PRICE" | "CHANGED";
+export type ProductLifecycleFilter = "ACTIVE" | "INACTIVE" | "ALL";
 
 export const COMMON_COLORS = [
   "Đỏ",

@@ -14,7 +14,7 @@ Search,
 Sparkles,
 X
 } from "lucide-react";
-import { COMMON_COLORS,COMMON_SIZES,StockStatusFilter,useProductCatalog } from "../hooks/useProductCatalog";
+import { COMMON_COLORS,COMMON_SIZES,ProductLifecycleFilter,StockStatusFilter,useProductCatalog } from "../hooks/useProductCatalog";
 import { ProductCatalogTable } from "./ProductCatalogTable";
 
 export default function ProductCatalogModule() {
@@ -30,6 +30,8 @@ export default function ProductCatalogModule() {
     setFilterBrandId,
     filterStatus,
     setFilterStatus,
+    filterLifecycle,
+    setFilterLifecycle,
     search,
     setSearch,
     showCodeCreator,
@@ -167,6 +169,17 @@ export default function ProductCatalogModule() {
               <option value="NEW_SCHEME">Chuẩn mã v5.0 (có Version)</option>
               <option value="IN_STOCK">Đang có tồn kho (&gt; 0)</option>
               <option value="ZERO_STOCK">Chưa nhập tồn (= 0)</option>
+            </select>
+
+            <select
+              aria-label="Lọc theo trạng thái kinh doanh"
+              value={filterLifecycle}
+              onChange={(e) => setFilterLifecycle(e.target.value as ProductLifecycleFilter)}
+              className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold bg-white"
+            >
+              <option value="ACTIVE">Đang kinh doanh</option>
+              <option value="INACTIVE">Ngừng kinh doanh (ẩn)</option>
+              <option value="ALL">Tất cả trạng thái</option>
             </select>
 
             <ExportExcelButton

@@ -8,6 +8,7 @@ import {
 ActiveWarehouseTab,
 AdminImportRow,
 HistoryView,
+ProductLifecycleFilter,
 QuickStockFilter,
 SubTab
 } from "../types";
@@ -19,6 +20,7 @@ export function useInventoryState() {
   const [activeWarehouse, setActiveWarehouse] = useState<ActiveWarehouseTab>("FLOOR_1");
   const [showZeroFloorItems, setShowZeroFloorItems] = useState(false);
   const [quickStockFilter, setQuickStockFilter] = useState<QuickStockFilter>("ALL");
+  const [productStatusFilter, setProductStatusFilter] = useState<ProductLifecycleFilter>("ACTIVE");
   const [showScannerPanel, setShowScannerPanel] = useState(false);
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -200,6 +202,8 @@ export function useInventoryState() {
     setShowZeroFloorItems,
     quickStockFilter,
     setQuickStockFilter,
+    productStatusFilter,
+    setProductStatusFilter,
     showScannerPanel,
     setShowScannerPanel,
     products,
