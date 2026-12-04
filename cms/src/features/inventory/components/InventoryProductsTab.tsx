@@ -12,7 +12,7 @@ X
 } from "lucide-react";
 import { exportProducts } from "../exports";
 import { InventoryViewModel } from "../hooks/useInventoryModule";
-import { QuickStockFilter } from "../types";
+import { ProductLifecycleFilter, QuickStockFilter } from "../types";
 
 import { InventoryProductsTable } from "./InventoryProductsTable";
 import { InventoryScannerPanel } from "./InventoryScannerPanel";
@@ -25,6 +25,8 @@ export function InventoryProductsTab({ vm }: { vm: InventoryViewModel }) {
     setShowZeroFloorItems,
     quickStockFilter,
     setQuickStockFilter,
+    productStatusFilter,
+    setProductStatusFilter,
     showScannerPanel,
     setShowScannerPanel,
     products,
@@ -200,6 +202,16 @@ export function InventoryProductsTab({ vm }: { vm: InventoryViewModel }) {
                       </option>
                     ))}
                 </select>
+                <select
+                  aria-label="Lọc theo trạng thái kinh doanh"
+                  value={productStatusFilter}
+                  onChange={(e) => setProductStatusFilter(e.target.value as ProductLifecycleFilter)}
+                  className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white"
+                >
+                  <option value="ACTIVE">Đang kinh doanh</option>
+                  <option value="INACTIVE">Ngừng kinh doanh (ẩn)</option>
+                  <option value="ALL">Tất cả trạng thái</option>
+                </select>
                 {activeWarehouse !== "ALL" && (
                   <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 px-3 py-2 rounded-lg cursor-pointer">
                     <input
@@ -241,7 +253,7 @@ export function InventoryProductsTab({ vm }: { vm: InventoryViewModel }) {
                     </button>
                   );
                 })}
-                {(search || categoryId || brandFilter || quickStockFilter !== "ALL") && (
+                {(search || categoryId || brandFilter || quickStockFilter !== "ALL" || productStatusFilter !== "ACTIVE") && (
                   <button
                     type="button"
                     onClick={() => {
@@ -249,6 +261,7 @@ export function InventoryProductsTab({ vm }: { vm: InventoryViewModel }) {
                       setCategoryId("");
                       setBrandFilter("");
                       setQuickStockFilter("ALL");
+                      setProductStatusFilter("ACTIVE");
                     }}
                     className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-red-600 hover:bg-red-50 inline-flex items-center gap-1 cursor-pointer"
                   >

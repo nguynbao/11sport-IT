@@ -16,6 +16,7 @@ export function useInventoryDerived(deps: {
     activeWarehouse,
     showZeroFloorItems,
     quickStockFilter,
+    productStatusFilter,
     products,
     movements,
     reportRows,
@@ -49,6 +50,8 @@ export function useInventoryDerived(deps: {
 
   const displayedProducts = useMemo(() => {
     const byFloor = products.filter((p) => {
+      if (productStatusFilter === "ACTIVE" && p.status === "INACTIVE") return false;
+      if (productStatusFilter === "INACTIVE" && p.status !== "INACTIVE") return false;
       if (onlyShowScanned && !scannedCheckCounts[p._id]) {
         return false;
       }
@@ -120,6 +123,7 @@ export function useInventoryDerived(deps: {
     brandFilter,
     brandOptions,
     quickStockFilter,
+    productStatusFilter,
     editingFloor1,
     editingFloor2,
     editingPrices,
@@ -167,7 +171,7 @@ export function useInventoryDerived(deps: {
   // Reset trang về 1 khi thay đổi bộ lọc
   useEffect(() => {
     setProdPage(1);
-  }, [activeWarehouse, showZeroFloorItems, search, categoryId, prodPageSize]);
+  }, [activeWarehouse, showZeroFloorItems, search, categoryId, productStatusFilter, prodPageSize]);
 
   useEffect(() => {
     setReportPage(1);

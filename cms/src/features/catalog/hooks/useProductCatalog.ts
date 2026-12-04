@@ -49,6 +49,7 @@ export const COMMON_SIZES = [
 ];
 
 export type StockStatusFilter = "ALL" | "IN_STOCK" | "ZERO_STOCK" | "NEW_SCHEME";
+export type ProductLifecycleFilter = "ACTIVE" | "INACTIVE" | "ALL";
 
 export function useProductCatalog() {
   const [canSeeCost, setCanSeeCost] = useState(true);
@@ -65,6 +66,7 @@ export function useProductCatalog() {
   const [filterCategoryId, setFilterCategoryId] = useState("");
   const [filterBrandId, setFilterBrandId] = useState("");
   const [filterStatus, setFilterStatus] = useState<StockStatusFilter>("ALL");
+  const [filterLifecycle, setFilterLifecycle] = useState<ProductLifecycleFilter>("ACTIVE");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, DEBOUNCE_MS.LOCAL);
 
@@ -151,6 +153,8 @@ export function useProductCatalog() {
 
   const visibleProducts = useMemo(() => {
     const filtered = products.filter((p) => {
+      if (filterLifecycle === "ACTIVE" && p.status === "INACTIVE") return false;
+      if (filterLifecycle === "INACTIVE" && p.status !== "INACTIVE") return false;
       const catId = typeof p.categoryId === "object" ? p.categoryId?._id || "" : String(p.categoryId || "");
       if (filterCategoryId && catId !== filterCategoryId) return false;
       if (filterBrandId) {
@@ -194,13 +198,13 @@ export function useProductCatalog() {
           }))
         : []),
     ]);
-  }, [products, filterCategoryId, filterBrandId, filterStatus, debouncedSearch, brandMap]);
+  }, [products, filterCategoryId, filterBrandId, filterStatus, filterLifecycle, debouncedSearch, brandMap]);
 
   const productPagination = useClientPagination(visibleProducts, DEFAULT_PAGE_SIZE);
   useEffect(() => {
     productPagination.resetPage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterCategoryId, filterBrandId, filterStatus, debouncedSearch]);
+  }, [filterCategoryId, filterBrandId, filterStatus, filterLifecycle, debouncedSearch]);
 
   const handleCodeCreatorDone = (result: ProductCodeCreatorResult) => {
     setStatusMsg({
@@ -458,6 +462,8 @@ export function useProductCatalog() {
     setFilterBrandId,
     filterStatus,
     setFilterStatus,
+    filterLifecycle,
+    setFilterLifecycle,
     search,
     setSearch,
     showCodeCreator,

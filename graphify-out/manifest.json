@@ -420,8 +420,8 @@
     "semantic_hash": ""
   },
   "server/tests/hrm-attendance.test.ts": {
-    "mtime": 1796294258.5961297,
-    "seen": 1796294447.940459,
+    "mtime": 1796294792.2217822,
+    "seen": 1796349309.4126348,
     "ast_hash": "419fc0f5dcb53abbea6b8364e760159d",
     "semantic_hash": ""
   },
@@ -624,8 +624,8 @@
     "semantic_hash": ""
   },
   "docs/api-contract.md": {
-    "mtime": 1796294374.407241,
-    "seen": 1796294447.9411242,
+    "mtime": 1796294792.1875398,
+    "seen": 1796349309.413322,
     "ast_hash": "fc3ba2554077763f8718674d0575115c",
     "semantic_hash": ""
   },
@@ -1140,8 +1140,8 @@
     "semantic_hash": ""
   },
   "server/src/services/holidays/holidays.service.ts": {
-    "mtime": 1796294258.5946712,
-    "seen": 1796294447.940303,
+    "mtime": 1796294792.2193248,
+    "seen": 1796349309.412472,
     "ast_hash": "a60e1006d343ae0ff7ff1dd0ea493511",
     "semantic_hash": ""
   },
@@ -1338,8 +1338,8 @@
     "semantic_hash": ""
   },
   "server/src/services/returns/returnCalc.service.ts": {
-    "mtime": 1796294316.5802348,
-    "seen": 1796294447.940387,
+    "mtime": 1796294792.2206602,
+    "seen": 1796349309.412558,
     "ast_hash": "039432b1a00160f7470f2ddafbeab38d",
     "semantic_hash": ""
   },
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/catalog/components/ProductCatalogModule.tsx": {
-    "mtime": 1796280689.7762277,
-    "seen": 1796286162.988265,
-    "ast_hash": "db047340bb69a6537a27937225ca935e",
+    "mtime": 1796349240.1845412,
+    "seen": 1796349309.41177,
+    "ast_hash": "d71f0648d98c39e3b7c53b641417bb86",
     "semantic_hash": ""
   },
   "cms/src/features/catalog/exports.ts": {
@@ -1902,8 +1902,8 @@
     "semantic_hash": ""
   },
   "cms/src/features/services/components/ServiceManagementModule.tsx": {
-    "mtime": 1796294338.9828584,
-    "seen": 1796294447.939886,
+    "mtime": 1796294792.1855767,
+    "seen": 1796349309.41199,
     "ast_hash": "9e95a6e37f471dbe0ceb89d3366f6841",
     "semantic_hash": ""
   },
@@ -2040,9 +2040,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/inventory/components/InventoryProductsTab.tsx": {
-    "mtime": 1796280689.7859724,
-    "seen": 1796286162.98835,
-    "ast_hash": "6065e3898fbcce138d52766083b077f0",
+    "mtime": 1796349212.228751,
+    "seen": 1796349309.41183,
+    "ast_hash": "d6196b61167a357868bfb1e815d27235",
     "semantic_hash": ""
   },
   "cms/src/features/inventory/components/InventoryReportTab.tsx": {
@@ -2070,9 +2070,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/inventory/types.ts": {
-    "mtime": 1796280689.7978644,
-    "seen": 1796286162.988458,
-    "ast_hash": "329a4ac7ce33578c8a039754521b6bcd",
+    "mtime": 1796349186.9523404,
+    "seen": 1796349309.411882,
+    "ast_hash": "c73efc1d4e8f010d5a68d304f1b3899b",
     "semantic_hash": ""
   },
   "cms/src/features/reports/components/RevenueCharts.tsx": {
@@ -2238,8 +2238,8 @@
     "semantic_hash": ""
   },
   "cms/src/features/services/hooks/useServiceManagement.ts": {
-    "mtime": 1796294330.3562338,
-    "seen": 1796294447.939894,
+    "mtime": 1796294792.1863227,
+    "seen": 1796349309.411998,
     "ast_hash": "2cb86f0551c04473d563dd3d0715b843",
     "semantic_hash": ""
   },
@@ -2304,8 +2304,8 @@
     "semantic_hash": ""
   },
   "cms/src/features/services/README.md": {
-    "mtime": 1796294363.4429903,
-    "seen": 1796294447.941118,
+    "mtime": 1796294792.1847718,
+    "seen": 1796349309.413316,
     "ast_hash": "39d7b753babb7b67af80975bdf7f4674",
     "semantic_hash": ""
   },
@@ -2370,9 +2370,9 @@
     "semantic_hash": ""
   },
   "cms/src/shared/types/catalog.ts": {
-    "mtime": 1796280689.8451214,
-    "seen": 1796286162.988873,
-    "ast_hash": "1171d76a1029077669c80c7fb86233f7",
+    "mtime": 1796349261.1481726,
+    "seen": 1796349309.412129,
+    "ast_hash": "2b6ce9ed013fc24e355d4c4d868c0be8",
     "semantic_hash": ""
   },
   "cms/src/shared/types/hrm.ts": {
@@ -2526,9 +2526,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/inventory/hooks/inventoryDerived.ts": {
-    "mtime": 1796280689.792635,
-    "seen": 1796286162.9884028,
-    "ast_hash": "c96eacac896bd3e96770c3b16254dcd5",
+    "mtime": 1796349202.3078952,
+    "seen": 1796349309.411859,
+    "ast_hash": "04dcb8987a474c6d1ac102df25281355",
     "semantic_hash": ""
   },
   "cms/src/features/inventory/hooks/useInventoryAdminImport.ts": {
@@ -2562,9 +2562,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/inventory/hooks/useInventoryState.ts": {
-    "mtime": 1796280689.7963006,
-    "seen": 1796286162.988432,
-    "ast_hash": "122acfefce80a2a02adb84b5aecd332a",
+    "mtime": 1796349188.7845607,
+    "seen": 1796349309.411874,
+    "ast_hash": "ab5119eb2419d0eea77835269ea49b73",
     "semantic_hash": ""
   },
   "cms/src/features/inventory/hooks/useInventoryTransfer.ts": {
@@ -2730,9 +2730,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/catalog/hooks/useProductCatalog.ts": {
-    "mtime": 1796280689.7790682,
-    "seen": 1796286162.988291,
-    "ast_hash": "ac45c4ef17baca1d5b7ce18e36b382d8",
+    "mtime": 1796349228.23631,
+    "seen": 1796349309.411787,
+    "ast_hash": "2097661749a1f24836b7728a550190c4",
     "semantic_hash": ""
   },
   "cms/src/features/reports/fallbackOrderAggregation.ts": {
@@ -4848,9 +4848,15 @@
     "semantic_hash": ""
   },
   "server/tests/return-variant-unmatched.test.ts": {
-    "mtime": 1796294296.5180666,
-    "seen": 1796294447.940473,
+    "mtime": 1796294792.2223089,
+    "seen": 1796349309.412649,
     "ast_hash": "f937fa8a56a8233578d4761b8a2b2846",
+    "semantic_hash": ""
+  },
+  "server/scripts/apply-excel-stock.mjs": {
+    "mtime": 1796295511.1506228,
+    "seen": 1796349309.4122298,
+    "ast_hash": "53d10f3555de0f677a90381fa84239cb",
     "semantic_hash": ""
   },
   "cms/package-lock.json": {
