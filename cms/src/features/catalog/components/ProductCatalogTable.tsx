@@ -51,7 +51,7 @@ export function ProductCatalogTable({ vm }: { vm: ProductCatalogViewModel }) {
             <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase">
               <tr>
                 <th className="py-3 px-3 w-12 text-center">STT</th>
-                <th className="py-3 px-3">Mã gốc &amp; Mã cũ</th>
+                <th className="py-3 px-3">Mã sản phẩm</th>
                 <th className="py-3 px-3 min-w-[260px]">Tên sản phẩm, Ghi chú &amp; Biến thể</th>
                 <th className="py-3 px-3">Category • Brand • Version</th>
                 <th className="py-3 px-2.5 text-center w-20">ĐVT</th>
@@ -106,11 +106,6 @@ export function ProductCatalogTable({ vm }: { vm: ProductCatalogViewModel }) {
                       </td>
                       <td className="py-3 px-3 align-top">
                         <div className="font-mono font-extrabold text-slate-900 text-xs">{p.code}</div>
-                        {p.legacyCode && p.legacyCode !== p.code && (
-                          <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                            Mã cũ: {p.legacyCode}
-                          </div>
-                        )}
                       </td>
                       <td className="py-3 px-3 align-top space-y-1.5">
                         <input

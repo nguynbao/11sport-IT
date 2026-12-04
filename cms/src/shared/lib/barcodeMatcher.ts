@@ -261,4 +261,4 @@ export function parseVariantSuffix(rawSuffix: string): { color: string; size: st
   return { color: clean, size: "" };
 }
 
-/** Sản phẩm có thể quét: hỗ trợ mã mới (server sinh) + mã cũ (legacyCode/legacyVariantCode) — v5.0 */
+/** Sản phẩm có thể quét (chỉ dùng mã mới hiện hành) */

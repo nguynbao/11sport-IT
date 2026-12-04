@@ -87,7 +87,6 @@ export function useInventoryAdminImport(deps: InventoryAdminImportDeps) {
       if (!q) return sourceList.slice(0, 12);
       return filterAndRankBySearch(sourceList, q, (p) => [
         { text: p.code, weight: 1.6 },
-        { text: p.legacyCode, weight: 1.3 },
         { text: p.name, weight: 1.4 },
         { text: p.versionName, weight: 1.3 },
         { text: p.brandName || p.brand, weight: 1.1 },

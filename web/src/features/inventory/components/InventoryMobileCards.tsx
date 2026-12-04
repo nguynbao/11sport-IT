@@ -54,9 +54,6 @@ export default function InventoryMobileCards({
     const fields = [
       { label: "STT", text: `#${idx + 1}` },
       { label: "Mã SP (chung)", text: p.code },
-      ...(p.legacyCode && p.legacyCode !== p.code
-        ? [{ label: "Mã cũ", text: p.legacyCode, fullWidth: true }]
-        : []),
       { label: "Tên hàng hóa", text: p.name, fullWidth: true },
       { label: "Danh mục", text: catName },
       { label: "Thương hiệu", text: p.brandName || p.brand || "Không hãng" },

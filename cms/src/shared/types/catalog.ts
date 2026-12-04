@@ -41,8 +41,6 @@ export interface ProductVariant {
   costPrice?: number;
   /** Giá bán hiệu lực do server tính sẵn */
   effectiveSellingPrice?: number;
-  legacyVariantCode?: string;
-  legacyVariantCodes?: string[];
   stockFloor1: number;
   stockFloor2: number;
   stock: number;
@@ -70,9 +68,6 @@ export interface Product {
   brandName?: string;
   versionName?: string;
   versionCode?: string;
-  /** Mã cũ trước chuẩn hoá — chỉ dùng tra cứu/quét tem cũ */
-  legacyCode?: string;
-  legacyCodes?: string[];
   modelName?: string;
   color?: string;
   colorHexes?: string[];
@@ -171,7 +166,7 @@ export interface PreviewCodeResult {
 export interface ProductLookupResult {
   product: Product;
   variant: ProductVariant | null;
-  matchedBy: "CODE" | "VARIANT_CODE" | "LEGACY_CODE" | "LEGACY_VARIANT_CODE" | "COMPACT_BARCODE";
+  matchedBy: "CODE" | "VARIANT_CODE" | "COMPACT_BARCODE";
   sellingPrice: number;
 }
 

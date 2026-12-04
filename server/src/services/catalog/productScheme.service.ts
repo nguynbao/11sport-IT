@@ -182,7 +182,7 @@ export interface CodeConflict {
   productCode: string;
 }
 
-/** Tìm sản phẩm khác trong danh sách đang dùng 1 trong các mã (mã gốc, barcode, mã con, mã cũ). */
+/** Tìm sản phẩm khác trong danh sách đang dùng 1 trong các mã (mã gốc, barcode, mã con). */
 export function findCodeConflictsInList(
   products: any[],
   codes: string[],
@@ -197,13 +197,9 @@ export function findCodeConflictsInList(
       [
         p.code,
         p.barcode,
-        p.legacyCode,
-        ...(p.legacyCodes || []),
         ...(p.variants || []).flatMap((v: any) => [
           v.variantCode,
           v.barcode,
-          v.legacyVariantCode,
-          ...(v.legacyVariantCodes || []),
         ]),
       ]
         .map((c) => normalizeToCompactUpperCode(String(c || '')))
@@ -216,7 +212,7 @@ export function findCodeConflictsInList(
   return conflicts;
 }
 
-/** Tìm sản phẩm khác đang dùng 1 trong các mã (mã gốc, barcode, mã con, mã cũ). */
+/** Tìm sản phẩm khác đang dùng 1 trong các mã (mã gốc, barcode, mã con). */
 export async function findCodeConflicts(codes: string[], excludeProductId?: string): Promise<CodeConflict[]> {
   const wanted = new Set(codes.map((c) => normalizeToCompactUpperCode(c)).filter(Boolean));
   if (wanted.size === 0) return [];
@@ -276,7 +272,7 @@ export async function loadImportSchemeContext(): Promise<ImportSchemeContext> {
   };
 }
 
-/** Khớp sản phẩm có sẵn theo productId hoặc mã chính xác (mã gốc, mã con, mã cũ) */
+/** Khớp sản phẩm có sẵn theo productId hoặc mã chính xác (mã gốc, mã con) */
 export function findExistingProductForImport(item: any, products: any[]): any | null {
   const pid = String(item?.productId || '').trim();
   if (pid) {
@@ -287,15 +283,9 @@ export function findExistingProductForImport(item: any, products: any[]): any | 
   if (!code) return null;
   const norm = (v: any) => normalizeToCompactUpperCode(String(v || ''));
   return (
-    products.find((p) => norm(p.code) === code) ||
-    products.find((p) => norm(p.legacyCode) === code || (p.legacyCodes || []).some((c: any) => norm(c) === code)) ||
+    products.find((p) => norm(p.code) === code || norm(p.barcode) === code) ||
     products.find((p) =>
-      (p.variants || []).some(
-        (v: any) =>
-          norm(v.variantCode) === code ||
-          norm(v.legacyVariantCode) === code ||
-          (v.legacyVariantCodes || []).some((c: any) => norm(c) === code)
-      )
+      (p.variants || []).some((v: any) => norm(v.variantCode) === code || norm(v.barcode) === code)
     ) ||
     null
   );
@@ -484,7 +474,7 @@ export function proposeImportProduct(
     );
     if (sameKey) return { existing: sameKey, code: sameKey.code, categoryCode, brand, versionName, versionCode };
     const taken = ctx.products.some(
-      (p) => normalizeToCompactUpperCode(p.code) === code || normalizeToCompactUpperCode(p.legacyCode || '') === code
+      (p) => normalizeToCompactUpperCode(p.code) === code || normalizeToCompactUpperCode(p.barcode || '') === code
     );
     const proposedFor = ctx.proposals.get(code);
     if (!taken && !isLegacyProductCode(code) && (!proposedFor || proposedFor === proposalKey)) {
@@ -549,38 +539,74 @@ export async function createProductFromImportProposal(
 export { isNewSchemeProduct };
 
 /**
- * Đồng bộ toàn bộ 6 bảng lịch sử (orders, stockmovements, importreceipts, returnexchanges, promotions, shifthandovers)
- * khi 1 sản phẩm đổi mã gốc (code) hoặc mã con (variantCode) qua UI CMS.
+ * Kiểm tra sản phẩm có thay đổi mã gốc hoặc mã con biến thể nào không.
+ */
+export function hasProductCodesChanged(oldProduct: any, updatedProduct: any): boolean {
+  if (!oldProduct || !updatedProduct) return false;
+  const oldCode = String(oldProduct.code || '').trim().toUpperCase();
+  const newCode = String(updatedProduct.code || '').trim().toUpperCase();
+  if (oldCode !== newCode) return true;
+  const oldVars = new Map<string, string>();
+  for (const v of (oldProduct.variants || []) as any[]) {
+    oldVars.set(buildVariantKey(v.color, v.size), String(v.variantCode || '').trim().toUpperCase());
+  }
+  for (const v of (updatedProduct.variants || []) as any[]) {
+    const k = buildVariantKey(v.color, v.size);
+    const nextVc = String(v.variantCode || '').trim().toUpperCase();
+    if (oldVars.has(k) && oldVars.get(k) !== nextVc) return true;
+  }
+  return false;
+}
+
+/**
+ * Đồng bộ toàn bộ 6 bảng liên quan (orders, stockmovements, importreceipts, returnexchanges, promotions, shifthandovers)
+ * khi sản phẩm đổi mã gốc (code) hoặc mã con (variantCode). Không lưu lại mã cũ.
  */
 export async function syncProductReferencesAfterRecode(oldProduct: any, updatedProduct: any) {
   if (!oldProduct || !updatedProduct) return;
   const prodId = String(updatedProduct._id);
   const oldCode = String(oldProduct.code || '').trim().toUpperCase();
   const newCode = String(updatedProduct.code || '').trim().toUpperCase();
-  if (!newCode || oldCode === newCode) return;
+  if (!newCode || !hasProductCodesChanged(oldProduct, updatedProduct)) return;
 
-  // Map variantKey -> variantCode mới
   const variantCodeByKey = new Map<string, string>();
+  const variantCodeMap = new Map<string, string>();
+  const oldVariantByKey = new Map<string, string>();
+  for (const v of (oldProduct.variants || []) as any[]) {
+    const k = buildVariantKey(v.color, v.size);
+    if (v.variantCode) oldVariantByKey.set(k, String(v.variantCode).trim().toUpperCase());
+  }
   for (const v of (updatedProduct.variants || []) as any[]) {
     const k = buildVariantKey(v.color, v.size);
-    if (v.variantCode) variantCodeByKey.set(k, String(v.variantCode));
+    const vc = String(v.variantCode || '').trim().toUpperCase();
+    if (vc) {
+      variantCodeByKey.set(k, vc);
+      const oldVc = oldVariantByKey.get(k);
+      if (oldVc && oldVc !== vc) variantCodeMap.set(oldVc, vc);
+    }
   }
+
+  const isMatchLine = (it: any) =>
+    String(it?.productId || '') === prodId ||
+    (oldCode && String(it?.productCode || '').trim().toUpperCase() === oldCode);
+
+  const stripLegacy = (obj: any) => {
+    const { legacyCode: _lc, legacyVariantCode: _lvc, ...rest } = obj || {};
+    return rest;
+  };
 
   // 1. Orders (Lịch sử đơn hàng)
   const allOrders = await orderRepo.find({});
   for (const ord of allOrders as any[]) {
     let changed = false;
     const nextItems = (ord.items || []).map((it: any) => {
-      if (String(it.productId || '') === prodId || String(it.productCode || '').toUpperCase() === oldCode) {
-        if (it.productCode !== newCode) {
-          changed = true;
-          return {
-            ...it,
-            productId: prodId,
-            legacyCode: it.legacyCode || it.productCode || oldCode,
-            productCode: newCode,
-          };
-        }
+      if (isMatchLine(it) && (it.productCode !== newCode || it.legacyCode !== undefined)) {
+        changed = true;
+        return {
+          ...stripLegacy(it),
+          productId: prodId,
+          productCode: newCode,
+        };
       }
       return it;
     });
@@ -592,16 +618,13 @@ export async function syncProductReferencesAfterRecode(oldProduct: any, updatedP
   // 2. StockMovements (Sổ kho)
   const movements = await stockMovementRepo.find({});
   for (const m of movements as any[]) {
-    if (String(m.productId || '') === prodId || String(m.productCode || '').toUpperCase() === oldCode) {
-      if (m.productCode !== newCode) {
-        await stockMovementRepo.updateById(String(m._id), {
-          productId: prodId,
-          legacyCode: m.legacyCode || m.productCode || oldCode,
-          productCode: newCode,
-          unit: updatedProduct.unit || m.unit,
-          categoryId: String(updatedProduct.categoryId || m.categoryId),
-        } as any);
-      }
+    if (isMatchLine(m) && (m.productCode !== newCode || m.legacyCode !== undefined)) {
+      await stockMovementRepo.updateById(String(m._id), {
+        productId: prodId,
+        productCode: newCode,
+        unit: updatedProduct.unit || m.unit,
+        categoryId: String(updatedProduct.categoryId || m.categoryId),
+      } as any);
     }
   }
 
@@ -610,23 +633,27 @@ export async function syncProductReferencesAfterRecode(oldProduct: any, updatedP
   for (const rec of receipts as any[]) {
     let changed = false;
     const nextItems = (rec.items || []).map((it: any) => {
-      if (String(it.productId || '') === prodId || String(it.productCode || '').toUpperCase() === oldCode) {
+      const upperVar = String(it?.variantCode || '').trim().toUpperCase();
+      if (isMatchLine(it) || variantCodeMap.has(upperVar)) {
         const vKey = buildVariantKey(it.color, it.size);
-        const nextVarCode = variantCodeByKey.get(vKey) || it.variantCode || '';
-        changed = true;
-        return {
-          ...it,
-          productId: prodId,
-          legacyCode: it.legacyCode || (it.productCode !== newCode ? it.productCode : oldCode),
-          productCode: newCode,
-          ...(nextVarCode && nextVarCode !== it.variantCode
-            ? {
-                legacyVariantCode: it.legacyVariantCode || it.variantCode || '',
-                variantCode: nextVarCode,
-                barcode: nextVarCode,
-              }
-            : {}),
-        };
+        const nextVarCode = variantCodeMap.get(upperVar) || variantCodeByKey.get(vKey) || it.variantCode || '';
+        const nextBarcode = nextVarCode || newCode;
+        if (
+          it.productCode !== newCode ||
+          (nextVarCode && it.variantCode !== nextVarCode) ||
+          (nextBarcode && it.barcode !== nextBarcode) ||
+          it.legacyCode !== undefined ||
+          it.legacyVariantCode !== undefined
+        ) {
+          changed = true;
+          return {
+            ...stripLegacy(it),
+            productId: prodId,
+            productCode: newCode,
+            ...(nextVarCode ? { variantCode: nextVarCode } : {}),
+            ...(nextBarcode ? { barcode: nextBarcode } : {}),
+          };
+        }
       }
       return it;
     });
@@ -640,16 +667,13 @@ export async function syncProductReferencesAfterRecode(oldProduct: any, updatedP
   for (const ret of returns as any[]) {
     let changed = false;
     const mapRetItem = (it: any) => {
-      if (String(it.productId || '') === prodId || String(it.productCode || '').toUpperCase() === oldCode) {
-        if (it.productCode !== newCode) {
-          changed = true;
-          return {
-            ...it,
-            productId: prodId,
-            legacyCode: it.legacyCode || it.productCode || oldCode,
-            productCode: newCode,
-          };
-        }
+      if (isMatchLine(it) && (it.productCode !== newCode || it.legacyCode !== undefined)) {
+        changed = true;
+        return {
+          ...stripLegacy(it),
+          productId: prodId,
+          productCode: newCode,
+        };
       }
       return it;
     };
@@ -668,46 +692,47 @@ export async function syncProductReferencesAfterRecode(oldProduct: any, updatedP
   for (const pr of promos as any[]) {
     let changed = false;
     const mapPromoItem = (it: any) => {
-      if (String(it.productId || '') === prodId || String(it.productCode || '').toUpperCase() === oldCode) {
-        if (it.productCode !== newCode) {
-          changed = true;
-          return {
-            ...it,
-            productId: prodId,
-            legacyCode: it.legacyCode || it.productCode || oldCode,
-            productCode: newCode,
-          };
-        }
+      if (isMatchLine(it) && (it.productCode !== newCode || it.legacyCode !== undefined)) {
+        changed = true;
+        return {
+          ...stripLegacy(it),
+          productId: prodId,
+          productCode: newCode,
+        };
       }
       return it;
     };
+    const nextConditionProducts = (pr.conditionProducts || []).map(mapPromoItem);
     const nextGifts = (pr.giftItems || []).map(mapPromoItem);
-    const nextCombos = (pr.comboItems || []).map(mapPromoItem);
     if (changed) {
       await promotionRepo.updateById(String(pr._id), {
+        conditionProducts: nextConditionProducts,
         giftItems: nextGifts,
-        comboItems: nextCombos,
       } as any);
     }
   }
 
   // 6. ShiftHandovers (Biên bản bàn giao ca)
-  const handovers = await shiftHandoverRepo.find({});
-  for (const sh of handovers as any[]) {
-    let changed = false;
-    const nextDisc = (sh.discrepancies || []).map((d: any) => {
-      if (String(d.productCode || '').toUpperCase() === oldCode) {
-        changed = true;
-        return {
-          ...d,
-          legacyCode: d.legacyCode || d.productCode || oldCode,
-          productCode: newCode,
-        };
+  const handoverCodes = new Set([oldCode, ...Array.from(variantCodeMap.keys())].filter(Boolean));
+  if (handoverCodes.size > 0) {
+    const handovers = await shiftHandoverRepo.find({});
+    for (const sh of handovers as any[]) {
+      let changed = false;
+      const nextDisc = (sh.discrepancies || []).map((d: any) => {
+        const dc = String(d.productCode || '').trim().toUpperCase();
+        const mapped = variantCodeMap.get(dc) || (dc === oldCode ? newCode : '');
+        if (mapped && (dc !== mapped || d.legacyCode !== undefined)) {
+          changed = true;
+          return {
+            ...stripLegacy(d),
+            productCode: mapped,
+          };
+        }
+        return d;
+      });
+      if (changed) {
+        await shiftHandoverRepo.updateById(String(sh._id), { discrepancies: nextDisc } as any);
       }
-      return d;
-    });
-    if (changed) {
-      await shiftHandoverRepo.updateById(String(sh._id), { discrepancies: nextDisc } as any);
     }
   }
 }

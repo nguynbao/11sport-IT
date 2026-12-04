@@ -385,7 +385,7 @@ export function variantEffectiveCostPrice(product: Pick<Product, "costPrice">, v
   return Number(product.costPrice || 0);
 }
 
-/** Tất cả mã (mới + cũ) của 1 biến thể/sản phẩm để khớp khi quét tem. */
+/** Tất cả mã hiện hành của 1 biến thể/sản phẩm để khớp khi quét tem. */
 export function collectProductCodes(product: Partial<Product>, variant?: Partial<ProductVariant> | null): string[] {
   const out = new Set<string>();
   const push = (v?: string) => {
@@ -395,13 +395,9 @@ export function collectProductCodes(product: Partial<Product>, variant?: Partial
   if (variant) {
     push(variant.variantCode);
     push(variant.barcode);
-    push(variant.legacyVariantCode);
-    (variant.legacyVariantCodes || []).forEach(push);
   } else {
     push(product.code);
     push(product.barcode);
-    push(product.legacyCode);
-    (product.legacyCodes || []).forEach(push);
   }
   return Array.from(out);
 }

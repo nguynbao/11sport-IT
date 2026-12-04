@@ -124,25 +124,6 @@ export function normalizeVariants(
       : prevVariantCode;
     const vSelling = cleanMoney(raw.sellingPrice);
     const vCost = cleanMoney(raw.costPrice);
-    let legacyVariantCode = String(raw.legacyVariantCode || '').trim().toUpperCase();
-    const legacyVariantCodesSet = new Set<string>(
-      Array.isArray(raw.legacyVariantCodes)
-        ? raw.legacyVariantCodes.map((c: any) => String(c || '').trim().toUpperCase()).filter(Boolean)
-        : []
-    );
-    if (legacyVariantCode) {
-      legacyVariantCodesSet.add(legacyVariantCode);
-    }
-    if (prevVariantCode && computedVariantCode && prevVariantCode !== computedVariantCode) {
-      if (!legacyVariantCode) {
-        legacyVariantCode = prevVariantCode;
-      }
-      legacyVariantCodesSet.add(prevVariantCode);
-    }
-    if (computedVariantCode) {
-      legacyVariantCodesSet.delete(computedVariantCode);
-    }
-    const legacyVariantCodes = Array.from(legacyVariantCodesSet);
     const existing = map.get(variantKey);
 
     if (existing) {
@@ -158,12 +139,6 @@ export function normalizeVariants(
       }
       if (!existing.sellingPrice && vSelling) existing.sellingPrice = vSelling;
       if (!existing.costPrice && vCost) existing.costPrice = vCost;
-      if (!existing.legacyVariantCode && legacyVariantCode) existing.legacyVariantCode = legacyVariantCode;
-      if (legacyVariantCodes.length > 0) {
-        existing.legacyVariantCodes = Array.from(
-          new Set([...(existing.legacyVariantCodes || []), ...legacyVariantCodes])
-        );
-      }
     } else {
       const record: IProductVariant = {
         variantKey,
@@ -179,8 +154,6 @@ export function normalizeVariants(
       if (colorCode) record.colorCode = colorCode;
       if (vSelling !== undefined) record.sellingPrice = vSelling;
       if (vCost !== undefined) record.costPrice = vCost;
-      if (legacyVariantCode) record.legacyVariantCode = legacyVariantCode;
-      if (legacyVariantCodes.length > 0) record.legacyVariantCodes = legacyVariantCodes;
       map.set(variantKey, record);
     }
   }

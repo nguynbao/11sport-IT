@@ -74,7 +74,6 @@ export function useInventoryDisplayed({
     return filterAndRankBySearch(byFloor, search, (p) => [
       { text: p.code, weight: 1.5 },
       { text: p.barcode, weight: 1.5 },
-      { text: p.legacyCode, weight: 1.2 },
       { text: p.versionName, weight: 1.2 },
       { text: p.name, weight: 1.3 },
       { text: p.note, weight: 0.9 },

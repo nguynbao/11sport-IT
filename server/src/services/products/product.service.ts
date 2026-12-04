@@ -27,6 +27,7 @@ import {
   buildSchemeRootCode,
   findCodeConflicts,
   findDuplicateProduct,
+  hasProductCodesChanged,
   prepareSchemeVariants,
   resolveCategoryAndBrand,
   resolveVersionCode,
@@ -399,17 +400,6 @@ export async function lookupProducts(ctx: ServiceContext, query: any): Promise<S
         const v = f.variants.find((x: any) => norm(x.variantCode) === code || norm(x.barcode) === code);
         return v ? { product: p, variant: v, matchedBy: 'VARIANT_CODE' } : null;
       },
-      (p) =>
-        norm(p.legacyCode) === code || (p.legacyCodes || []).some((c: any) => norm(c) === code)
-          ? { product: p, variant: null, matchedBy: 'LEGACY_CODE' }
-          : null,
-      (p, f) => {
-        const v = f.variants.find(
-          (x: any) =>
-            norm(x.legacyVariantCode) === code || (x.legacyVariantCodes || []).some((c: any) => norm(c) === code)
-        );
-        return v ? { product: p, variant: v, matchedBy: 'LEGACY_VARIANT_CODE' } : null;
-      },
     ];
     const withFloors = all.map((p) => ({ p, f: getFloorStocks(p) }));
     for (const pass of passes) {
@@ -424,10 +414,7 @@ export async function lookupProducts(ctx: ServiceContext, query: any): Promise<S
       const compactHits: { product: any; variant: any; matchedBy: string }[] = [];
       for (const { p, f } of withFloors) {
         for (const x of f.variants) {
-          if (
-            isCompactBarcodeMatchVariant(code, String(x.variantCode || '')) ||
-            (x.legacyVariantCode && isCompactBarcodeMatchVariant(code, String(x.legacyVariantCode)))
-          ) {
+          if (isCompactBarcodeMatchVariant(code, String(x.variantCode || ''))) {
             compactHits.push({ product: p, variant: x, matchedBy: 'COMPACT_BARCODE' });
           }
         }
@@ -547,8 +534,6 @@ export async function listProducts(ctx: ServiceContext, query: any): Promise<Ser
           { text: p.name, weight: 1.3 },
           { text: p.brand, weight: 1.1 },
           { text: (p as any).versionName, weight: 1.2 },
-          { text: (p as any).legacyCode, weight: 1.4 },
-          ...(((p as any).legacyCodes || []) as string[]).map((c) => ({ text: c, weight: 1.4 })),
           { text: p.categoryName, weight: 0.9 },
           { text: p.categoryCode, weight: 0.9 },
           { text: p.unit, weight: 0.6 },
@@ -557,8 +542,6 @@ export async function listProducts(ctx: ServiceContext, query: any): Promise<Ser
             ? p.variants.flatMap((v: any) => [
                 { text: v.variantCode, weight: 1.6 },
                 { text: v.barcode, weight: 1.5 },
-                { text: v.legacyVariantCode, weight: 1.4 },
-                ...(((v as any).legacyVariantCodes || []) as string[]).map((c) => ({ text: c, weight: 1.4 })),
                 { text: v.color, weight: 0.8 },
                 { text: v.size, weight: 0.8 },
               ])
@@ -1073,11 +1056,6 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
       updateData.versionName = ver.versionName;
       updateData.versionCode = ver.versionCode;
       if (nextRootCode !== product.code) {
-        const legSet = new Set<string>(Array.isArray(productAny.legacyCodes) ? productAny.legacyCodes : []);
-        if (productAny.legacyCode) legSet.add(String(productAny.legacyCode));
-        if (product.code) legSet.add(String(product.code));
-        updateData.legacyCode = productAny.legacyCode || product.code;
-        updateData.legacyCodes = Array.from(legSet);
         updateData.code = nextRootCode;
         updateData.barcode = nextRootCode;
       }
@@ -1341,8 +1319,8 @@ export async function updateProduct(ctx: ServiceContext, id: string, body: any):
 
     const updated = await productRepo.updateById(id, updateData);
 
-    // Đồng bộ toàn bộ 6 bảng lịch sử (orders, stockmovements, importreceipts, returnexchanges, promotions, shifthandovers) nếu mã gốc đổi
-    if (updated && updated.code !== product.code) {
+    // Đồng bộ toàn bộ 6 bảng liên quan (orders, stockmovements, importreceipts, returnexchanges, promotions, shifthandovers) nếu mã gốc hoặc mã con đổi
+    if (updated && hasProductCodesChanged(product, updated)) {
       await syncProductReferencesAfterRecode(product, updated);
     }
 
