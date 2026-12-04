@@ -115,7 +115,6 @@ export function useExchangeCart() {
     return filterAndRankBySearch(exchangeOptions, q, (opt) => [
       { text: opt.variantCode, weight: 1.7 },
       { text: opt.product.code, weight: 1.6 },
-      { text: opt.product.legacyCode, weight: 1.4 },
       { text: opt.product.barcode, weight: 1.5 },
       { text: opt.displayName, weight: 1.4 },
       { text: opt.product.name, weight: 1.3 },
@@ -244,16 +243,6 @@ export function useExchangeCart() {
       (opt) =>
         opt.variantCode.toUpperCase() === q ||
         (opt.product.code || "").toUpperCase() === q ||
-        (opt.product.legacyCode || "").toUpperCase() === q ||
-        (opt.product.legacyCodes || []).some((c) => c.toUpperCase() === q) ||
-        (() => {
-          const v = findVariantByColorSize(opt.product, opt.color, opt.size);
-          return Boolean(
-            v &&
-              (String(v.legacyVariantCode || "").toUpperCase() === q ||
-                (v.legacyVariantCodes || []).some((c) => c.toUpperCase() === q))
-          );
-        })() ||
         (opt.product.barcode || "").toUpperCase() === q
     );
     const target = exactBarcodeOrCode || filteredExchangeOptions[0];

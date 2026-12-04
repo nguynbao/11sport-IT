@@ -13,6 +13,7 @@ export {
   findCodeConflicts,
   findCodeConflictsInList,
   findDuplicateProduct,
+  hasProductCodesChanged,
   syncProductReferencesAfterRecode,
   loadImportSchemeContext,
   findExistingProductForImport,

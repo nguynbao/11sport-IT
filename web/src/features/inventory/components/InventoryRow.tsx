@@ -76,11 +76,6 @@ export default function InventoryRow({
                 {p.versionName ? ` · ${p.versionName}` : ""}
               </span>
             )}
-            {p.legacyCode && p.legacyCode !== p.code && (
-              <span className="text-[10px] text-slate-400" title="Mã cũ trước chuẩn hoá — vẫn quét được">
-                Mã cũ: {p.legacyCode}
-              </span>
-            )}
             {scannedQty > 0 && (
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold font-mono border ${scannedQty === sysStockForCompare

@@ -1,5 +1,10 @@
 import { productRepo, stockMovementRepo } from "../../repositories";
-import { findCodeConflicts, prepareSchemeVariants } from "../catalog";
+import {
+  findCodeConflicts,
+  hasProductCodesChanged,
+  prepareSchemeVariants,
+  syncProductReferencesAfterRecode,
+} from "../catalog";
 import { ApiError } from "../../shared/errors";
 import { ServiceContext } from "../../shared/http";
 import { created, ok, ServiceResult } from "../../shared/result";
@@ -43,11 +48,7 @@ export async function buildPatchedVariantsForProduct(
     const explicitCode = norm(rv?.fromVariantCode || rv?.oldVariantCode || rv?.targetVariantCode);
     if (explicitCode) {
       const i = currentVariants.findIndex(
-        (v, idx) =>
-          !usedCurrentIndices.has(idx) &&
-          (norm(v.variantCode) === explicitCode ||
-            norm(v.legacyVariantCode) === explicitCode ||
-            (v.legacyVariantCodes || []).some((c: any) => norm(c) === explicitCode))
+        (v, idx) => !usedCurrentIndices.has(idx) && norm(v.variantCode) === explicitCode
       );
       if (i >= 0) {
         usedCurrentIndices.add(i);
@@ -67,11 +68,7 @@ export async function buildPatchedVariantsForProduct(
     const vc = norm(rv?.variantCode);
     if (vc) {
       const i = currentVariants.findIndex(
-        (v, idx) =>
-          !usedCurrentIndices.has(idx) &&
-          (norm(v.variantCode) === vc ||
-            norm(v.legacyVariantCode) === vc ||
-            (v.legacyVariantCodes || []).some((c: any) => norm(c) === vc))
+        (v, idx) => !usedCurrentIndices.has(idx) && norm(v.variantCode) === vc
       );
       if (i >= 0) {
         usedCurrentIndices.add(i);
@@ -185,10 +182,6 @@ export async function buildPatchedVariantsForProduct(
       colorHexes,
       ...(vSelling !== undefined ? { sellingPrice: vSelling } : {}),
       ...(vCost !== undefined ? { costPrice: vCost } : {}),
-      ...(prev?.legacyVariantCode ? { legacyVariantCode: prev.legacyVariantCode } : {}),
-      ...(Array.isArray(prev?.legacyVariantCodes) && prev.legacyVariantCodes.length > 0
-        ? { legacyVariantCodes: [...prev.legacyVariantCodes] }
-        : {}),
       stockFloor1: f1,
       stockFloor2: f2,
       stock: f1 + f2,
@@ -217,24 +210,15 @@ export async function buildPatchedVariantsForProduct(
   }
 
   let finalVariants: any[];
+  const variantCodeRenames: { oldVariantCode: string; newVariantCode: string }[] = [];
   if (newScheme) {
     const prepared = prepareSchemeVariants(product.code, working, []);
     finalVariants = prepared.map((v) => {
-      const prevCode = String(v._prevVariantCode || '').trim().toUpperCase();
       const nextCode = v.variantCode;
-      let legacyVariantCode = v.legacyVariantCode ? String(v.legacyVariantCode).trim().toUpperCase() : undefined;
-      const legacySet = new Set<string>(
-        Array.isArray(v.legacyVariantCodes)
-          ? v.legacyVariantCodes.map((c: any) => String(c || '').trim().toUpperCase()).filter(Boolean)
-          : []
-      );
-      if (prevCode && norm(prevCode) !== norm(nextCode)) {
-        if (!legacyVariantCode) {
-          legacyVariantCode = prevCode;
-        }
-        legacySet.add(prevCode);
+      const prevCode = String(v._prevVariantCode || '').trim().toUpperCase();
+      if (prevCode && nextCode && prevCode !== nextCode) {
+        variantCodeRenames.push({ oldVariantCode: prevCode, newVariantCode: nextCode });
       }
-      const legacyVariantCodes = Array.from(legacySet);
       const { _prevVariantCode, _hasExplicitCC, sizeCode, ...rest } = v;
       return {
         ...rest,
@@ -244,8 +228,6 @@ export async function buildPatchedVariantsForProduct(
         size: v.size,
         variantCode: nextCode,
         barcode: nextCode,
-        ...(legacyVariantCode ? { legacyVariantCode } : {}),
-        ...(legacyVariantCodes.length > 0 ? { legacyVariantCodes } : {}),
       };
     });
     const conflicts = await findCodeConflicts(
@@ -262,32 +244,25 @@ export async function buildPatchedVariantsForProduct(
     }
   } else {
     finalVariants = working.map((v) => {
-      const prevCode = String(v._prevVariantCode || '').trim().toUpperCase();
       const nextCode = generateVariantProductCode(product.code, v.color, v.size);
-      let legacyVariantCode = v.legacyVariantCode ? String(v.legacyVariantCode).trim().toUpperCase() : undefined;
-      const legacySet = new Set<string>(
-        Array.isArray(v.legacyVariantCodes)
-          ? v.legacyVariantCodes.map((c: any) => String(c || '').trim().toUpperCase()).filter(Boolean)
-          : []
-      );
-      if (prevCode && norm(prevCode) !== norm(nextCode)) {
-        if (!legacyVariantCode) legacyVariantCode = prevCode;
-        legacySet.add(prevCode);
+      const prevCode = String(v._prevVariantCode || '').trim().toUpperCase();
+      if (prevCode && nextCode && prevCode !== nextCode) {
+        variantCodeRenames.push({ oldVariantCode: prevCode, newVariantCode: nextCode });
       }
-      const legacyVariantCodes = Array.from(legacySet);
       const { _prevVariantCode, _hasExplicitCC, ...rest } = v;
       return {
         ...rest,
         variantKey: buildVariantKey(v.color, v.size),
         variantCode: nextCode,
         barcode: nextCode,
-        ...(legacyVariantCode ? { legacyVariantCode } : {}),
-        ...(legacyVariantCodes.length > 0 ? { legacyVariantCodes } : {}),
       };
     });
   }
 
-  return summarizeVariants(finalVariants, product.code, { newScheme });
+  return {
+    ...summarizeVariants(finalVariants, product.code, { newScheme }),
+    variantCodeRenames,
+  };
 }
 
 // PATCH /api/v1/products/:id/variants (v5.0) — sửa color / size / colorCode / giá của biến thể
@@ -422,6 +397,9 @@ export async function addProductVariant(ctx: ServiceContext, id: string, body: a
       stockFloor2: sum.stockFloor2,
       stock: sum.stock,
     } as any);
+    if (updated && hasProductCodesChanged(product, updated)) {
+      await syncProductReferencesAfterRecode(product, updated);
+    }
 
     if (totalAddedStock > 0) {
       let runningBalance = current.stock;
@@ -490,6 +468,9 @@ export async function updateProductVariant(ctx: ServiceContext, id: string, body
       stockFloor2: sum.stockFloor2,
       stock: sum.stock,
     } as any);
+    if (updated && hasProductCodesChanged(product, updated)) {
+      await syncProductReferencesAfterRecode(product, updated, { variantRenames: sum.variantCodeRenames });
+    }
     const updatedFloors = getFloorStocks(updated);
     return ok({
         ...updated,

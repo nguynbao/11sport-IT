@@ -116,6 +116,13 @@ function productVariants(p: any): any[] {
   return Array.isArray(p.variants) ? p.variants : [];
 }
 
+function isAlreadyNewProduct(p: any, cateCode: string): boolean {
+  if (!p?.versionCode || !p?.brandId || !p?.code || isLegacyProductCode(p.code)) return false;
+  if (!cateCode) return false;
+  const expected = buildRootCode(cateCode, String(p.brandCode || NO_BRAND_CODE), String(p.versionCode));
+  return norm(p.code) === expected;
+}
+
 /* ------------------------------------------------------------------ Dry-run (plan) */
 
 export async function buildRecodePlan(db: Db): Promise<RecodePlan> {
@@ -158,39 +165,64 @@ export async function buildRecodePlan(db: Db): Promise<RecodePlan> {
   const groups = new Map<string, Draft>(); // root -> target draft
   const usedBrandCodes = new Set<string>();
 
-  for (const p of products as any[]) {
-    if (p.versionCode && p.legacyCode) {
+  const brandById = new Map(existingBrands.map((b: any) => [String(b._id), b]));
+  const brandByCodeMap = new Map(existingBrands.map((b: any) => [String(b.code || '').toUpperCase(), b]));
+
+  // Khoá trước sản phẩm đã có mã chuẩn mới hoặc đã gắn sẵn brandCode + versionCode
+  const orderedProducts = [...products].sort((a: any, b: any) => {
+    const score = (x: any) => (isAlreadyNewProduct(x, categorySku.get(String(x.categoryId)) || '') ? 0 : x.versionCode && x.brandCode ? 1 : 2);
+    return score(a) - score(b);
+  });
+
+  for (const p of orderedProducts as any[]) {
+    const cat = catById.get(String(p.categoryId));
+    let cateCode = categorySku.get(String(p.categoryId)) || '';
+    if (isAlreadyNewProduct(p, cateCode)) {
       stats.alreadyRecoded += 1;
       const d: Draft = {
         p,
-        cateCode: categorySku.get(String(p.categoryId)) || '',
+        cateCode,
         brand: { code: p.brandCode || NO_BRAND_CODE, name: p.brandName || '' },
         versionName: p.versionName || '',
         versionCode: p.versionCode,
         root: p.code,
         status: 'ALREADY',
-        notes: ['Đã chuyển đổi trước đó — bỏ qua'],
+        notes: ['Đã dùng mã mới — bỏ qua'],
       };
       groups.set(p.code, d);
       drafts.push(d);
       continue;
     }
     const notes: string[] = [];
-    const cat = catById.get(String(p.categoryId));
-    let cateCode = categorySku.get(String(p.categoryId)) || '';
     if (!cat || !cateCode) {
       cateCode = 'X';
       notes.push('Không tìm thấy danh mục của sản phẩm — cần gán danh mục trước');
     }
-    const resolved = resolveBrandForProduct({ brand: p.brandName || p.brand, name: p.name }, brandPool);
-    const brandItem = resolved.brand;
-    const brand = brandItem ? { code: brandItem.code, name: brandItem.name } : { code: NO_BRAND_CODE, name: '' };
-    if (resolved.source === 'NAME') notes.push(`Nhận diện hãng "${brand.name}" từ tên sản phẩm`);
-    if (!brandItem && resolved.name) notes.push(`Hãng "${resolved.name}" không nhận diện được — dùng NN`);
+    let brand: { code: string; name: string };
+    let brandItem: BrandSeedItem | null = null;
+    if (p.brandCode && isValidSkuPart(String(p.brandCode).toUpperCase(), 'brand')) {
+      const bc = String(p.brandCode).toUpperCase();
+      const existingB = (p.brandId && brandById.get(String(p.brandId))) || brandByCodeMap.get(bc);
+      brand = {
+        code: bc,
+        name: bc === NO_BRAND_CODE ? '' : existingB?.name || p.brandName || p.brand || bc,
+      };
+      brandItem =
+        bc === NO_BRAND_CODE
+          ? null
+          : { code: bc, name: brand.name, aliases: [], categoryIds: [], isSystem: false, productCount: 0 };
+    } else {
+      const resolved = resolveBrandForProduct({ brand: p.brandName || p.brand, name: p.name }, brandPool);
+      brandItem = resolved.brand;
+      brand = brandItem ? { code: brandItem.code, name: brandItem.name } : { code: NO_BRAND_CODE, name: '' };
+      if (resolved.source === 'NAME') notes.push(`Nhận diện hãng "${brand.name}" từ tên sản phẩm`);
+      if (!brandItem && resolved.name) notes.push(`Hãng "${resolved.name}" không nhận diện được — dùng NN`);
+    }
     usedBrandCodes.add(brand.code);
+    const hasExistingVersion = Boolean(p.versionCode && isValidSkuPart(String(p.versionCode).toUpperCase(), 'version'));
     const proposal = proposeVersion(String(p.name || ''), brandItem || null);
-    let versionName = proposal.versionName;
-    let baseVc = proposal.versionCode;
+    let versionName = hasExistingVersion ? String(p.versionName || p.name || '').trim() : proposal.versionName;
+    let baseVc = hasExistingVersion ? String(p.versionCode).toUpperCase() : proposal.versionCode;
     if (!/[A-Z]/.test(baseVc)) baseVc = `${baseVc.slice(0, 5)}V`;
     let versionCode = baseVc;
     let status: Draft['status'] = brand.code === NO_BRAND_CODE ? 'NN' : 'OK';
@@ -221,7 +253,7 @@ export async function buildRecodePlan(db: Db): Promise<RecodePlan> {
       if (sameModel && !sameUnit) {
         const unitTag = norm(p.unit || '').slice(0, 1) || 'U';
         notes.push(`Trùng mẫu với ${g.p.code} nhưng khác ĐVT (${g.p.unit} ≠ ${p.unit}) — tách mã, cần duyệt`);
-        versionName = `${proposal.versionName} (${p.unit})`;
+        versionName = `${versionName} (${p.unit})`;
         versionCode = n === 2 ? `${baseVc.slice(0, 5)}${unitTag}` : bumpVersion(`${baseVc.slice(0, 4)}${unitTag}`, n);
       } else {
         notes.push(`Mã ${root} trùng với ${g.p.code} (Version khác) — tự đổi VersionCode, cần duyệt`);
@@ -233,6 +265,8 @@ export async function buildRecodePlan(db: Db): Promise<RecodePlan> {
     if (!mergeInto) groups.set(root, d);
     drafts.push(d);
   }
+  const origOrder = new Map(products.map((p: any, idx: number) => [String(p._id), idx]));
+  drafts.sort((a, b) => (origOrder.get(String(a.p._id)) ?? 0) - (origOrder.get(String(b.p._id)) ?? 0));
 
   // ColorCode theo sản phẩm cuối (sau gộp) & mã con
   const finalOf = (d: Draft) => d.mergeInto || d;
@@ -543,6 +577,7 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
     root: string;
     colorByKey: Map<string, string>;
   }
+  const catSkuForApply = assignCategorySkuCodes(categories as any[]);
   const plans = new Map<string, ProdPlan>();
   const errors: string[] = [];
   for (const r of review) {
@@ -552,7 +587,7 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
       errors.push(`Dòng ${r.stt}: không tìm thấy sản phẩm ${r.productId} (${r.legacyCode}) trong DB`);
       continue;
     }
-    if (p.versionCode && p.legacyCode) continue; // đã chuyển đổi
+    if (isAlreadyNewProduct(p, catSkuForApply.get(String(p.categoryId)) || '')) continue; // đã dùng mã mới
     let plan = plans.get(r.productId);
     if (!plan) {
       const cateCode = r.cateCode.toUpperCase();
@@ -589,7 +624,7 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
     }
   }
   for (const p of products as any[]) {
-    if (p.versionCode && p.legacyCode) continue;
+    if (isAlreadyNewProduct(p, catSkuForApply.get(String(p.categoryId)) || '')) continue;
     if (!plans.has(String(p._id))) errors.push(`Sản phẩm ${p.code} (${p.name}) không có trong file review — chạy lại --dry-run`);
   }
 
@@ -712,10 +747,10 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
           existing.stockFloor1 += vf1;
           existing.stockFloor2 += vf2;
           existing.stock = existing.stockFloor1 + existing.stockFloor2;
-          if (oldCode) existing.legacyVariantCodes = Array.from(new Set([...(existing.legacyVariantCodes || []), norm(oldCode)]));
         } else {
+          const { legacyVariantCode: _lvc, legacyVariantCodes: _lvcs, ...cleanV } = v;
           const rec: any = {
-            ...v,
+            ...cleanV,
             variantKey: key,
             color: String(v.color || ''),
             size: String(v.size || ''),
@@ -727,10 +762,6 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
           };
           if (cc) rec.colorCode = cc;
           else delete rec.colorCode;
-          if (oldCode) {
-            rec.legacyVariantCode = norm(oldCode);
-            rec.legacyVariantCodes = [norm(oldCode)];
-          }
           // Giữ giá riêng khi gộp sản phẩm khác giá (R8)
           if (pl !== keep) {
             if (!rec.sellingPrice && pSelling > 0 && pSelling !== keepSelling) rec.sellingPrice = pSelling;
@@ -877,7 +908,7 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
       }
     }
 
-    // 3b. Sản phẩm: đổi mã tại chỗ (giữ _id), gộp, xoá bản đã gộp
+    // 3b. Sản phẩm: đổi mã tại chỗ (giữ _id), gộp, xoá bản đã gộp & xoá mọi trường mã cũ
     for (const t of targets) {
       const pl = t.plan;
       const set: Record<string, any> = {
@@ -889,15 +920,17 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
         brandName: pl.brandName,
         versionName: pl.versionName,
         versionCode: pl.versionCode,
-        legacyCode: norm(t.keep.code),
-        legacyCodes: t.legacyCodes,
         variants: t.variants,
         stockFloor1: t.stockFloor1,
         stockFloor2: t.stockFloor2,
         stock: t.stockFloor1 + t.stockFloor2,
         updatedAt: new Date(),
       };
-      await db.collection('products').updateOne({ _id: t.keep._id }, { $set: set }, { session: s });
+      await db.collection('products').updateOne(
+        { _id: t.keep._id },
+        { $set: set, $unset: { legacyCode: '', legacyCodes: '' } },
+        { session: s }
+      );
       for (const m of t.members) {
         if (m.p === t.keep) continue;
         await db.collection('products').deleteOne({ _id: m.p._id }, { session: s });
@@ -912,31 +945,38 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
       }
     }
 
-    // 3c. Bảng tham chiếu
+    // 3c. Bảng tham chiếu (cập nhật mã mới và xoá trường legacyCode / legacyVariantCode)
     const remapLine = (line: any, opt: { variant?: boolean } = {}) => {
       if (!line || typeof line !== 'object') return false;
       let changed = false;
       const pid = String(line.productId || '');
       const newPid = pid ? idMap.get(pid) : undefined;
       const newRoot = (pid && newRootById.get(pid)) || mapCode(line.productCode);
+      const oldProdCode = String(line.legacyCode || line.productCode || '');
+      if (line.legacyCode !== undefined) {
+        delete line.legacyCode;
+        changed = true;
+      }
+      if (line.legacyVariantCode !== undefined) {
+        delete line.legacyVariantCode;
+        changed = true;
+      }
       if (newPid && newPid !== pid) {
         line.productId = newPid;
         changed = true;
       }
       if (newRoot && norm(line.productCode) !== newRoot) {
-        if (!line.legacyCode) line.legacyCode = String(line.productCode || '');
         line.productCode = newRoot;
         changed = true;
       }
       if (opt.variant) {
         const key = buildVariantKey(line.color, line.size);
-        const oldPid = pid || oldIdByCode.get(norm(line.legacyCode || line.productCode)) || '';
+        const oldPid = pid || oldIdByCode.get(norm(oldProdCode)) || '';
         const byKey = oldPid ? keyMapAll.get(`${oldPid}|${key}`) : undefined;
         const oldVariant = String(line.variantCode || '');
         const newVariant =
           byKey || mapCode(oldVariant) || (newRoot ? variantCodeFor(newRoot, line.color, line.size) : null);
         if (newVariant && norm(oldVariant) !== newVariant) {
-          if (!line.legacyVariantCode) line.legacyVariantCode = oldVariant;
           line.variantCode = newVariant;
           changed = true;
         }
@@ -987,13 +1027,17 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
     await processCollection('shifthandovers', (d) =>
       (d.discrepancies || [])
         .map((it: any) => {
+          let c = false;
+          if (it.legacyCode !== undefined) {
+            delete it.legacyCode;
+            c = true;
+          }
           const mapped = mapCode(it.productCode);
           if (mapped && norm(it.productCode) !== mapped) {
-            if (!it.legacyCode) it.legacyCode = it.productCode;
             it.productCode = mapped;
-            return true;
+            c = true;
           }
-          return false;
+          return c;
         })
         .some(Boolean)
     );
@@ -1053,6 +1097,19 @@ export async function applyRecode(db: Db, review: ReviewRow[], opts: ApplyOption
     orphanRefs: orphan,
   };
   fs.writeFileSync(path.join(backupPath, 'recode-report.json'), JSON.stringify(report, null, 2), 'utf8');
+  fs.writeFileSync(
+    path.join(backupPath, 'legacy-to-new-mapping.json'),
+    JSON.stringify(
+      {
+        generatedAt: new Date().toISOString(),
+        products: Object.fromEntries(rootMap),
+        variants: Object.fromEntries(variantMap),
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
   return report;
 }
 

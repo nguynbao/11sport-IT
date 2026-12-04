@@ -146,6 +146,7 @@ const KNOWN_BRANDS: { pattern: RegExp; code: string; display: string }[] = [
   { pattern: /\b(xtep)\b/i, code: 'XTEP', display: 'Xtep' },
   { pattern: /\b(rpm)\b/i, code: 'RPM', display: 'RPM' },
   { pattern: /\b(vnb)\b/i, code: 'VNB', display: 'VNB' },
+  { pattern: /\b(alo)\b/i, code: 'ALO', display: 'Alo' },
 ];
 
 const NO_BRAND_TOKENS = new Set([
@@ -156,6 +157,7 @@ const NO_BRAND_TOKENS = new Set([
   'NONE',
   'NA',
   'KHONGHANG',
+  'KHONGHANGNN',
   'KHONG',
   'KHONGCO',
   'KHAC',

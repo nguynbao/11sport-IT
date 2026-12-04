@@ -306,24 +306,27 @@ describe('AC5: recodeProducts dry-run / apply trên DB tạm', () => {
     const p1 = await db.collection('products').findOne({ _id: ids.p1 });
     expect(p1!.code).toBe('GASCSSFF4');
     expect(p1!.barcode).toBe('GASCSSFF4');
-    expect(p1!.legacyCode).toBe('GASICS497140');
+    expect(p1!.legacyCode).toBeUndefined();
+    expect(p1!.legacyCodes).toBeUndefined();
     expect(p1!.versionCode).toBe('SSFF4');
     expect(p1!.brandCode).toBe('ASC');
     const v42 = p1!.variants.find((x: any) => x.size === '42');
     expect(v42.variantCode).toBe('GASCSSFF4CT42');
     expect(v42.colorCode).toBe('CT');
-    expect(v42.legacyVariantCode).toBe('GASICS497140CHTOMA42');
+    expect(v42.legacyVariantCode).toBeUndefined();
+    expect(v42.legacyVariantCodes).toBeUndefined();
 
     // Gộp: giữ _id sản phẩm cũ nhất, cộng tồn theo biến thể, giữ giá khác nhau ở cấp biến thể
     expect(await db.collection('products').findOne({ _id: ids.p2b })).toBeNull();
     const p2 = await db.collection('products').findOne({ _id: ids.p2a });
     expect(p2!.code).toMatch(/^TKMT/);
-    expect(p2!.legacyCodes).toEqual(['AKAMITO262650', 'AKAMITO262640']);
+    expect(p2!.legacyCode).toBeUndefined();
+    expect(p2!.legacyCodes).toBeUndefined();
     expect(p2!.stockFloor1).toBe(6);
     expect(p2!.stockFloor2).toBe(1);
     const trang = p2!.variants.find((x: any) => x.color === 'Trắng');
     expect(trang.stockFloor1).toBe(4);
-    expect(trang.legacyVariantCodes).toEqual(['AKAMITO262650TRANGL', 'AKAMITO262640TRANGL']);
+    expect(trang.legacyVariantCodes).toBeUndefined();
     const den = p2!.variants.find((x: any) => x.color === 'Đen');
     expect(den.sellingPrice).toBe(260000);
     expect(den.costPrice).toBe(130000);
@@ -338,18 +341,19 @@ describe('AC5: recodeProducts dry-run / apply trên DB tạm', () => {
     const cat = await db.collection('categories').findOne({ _id: ids.catGiay });
     expect(cat!.skuCode).toBe('G');
 
-    // Bảng tham chiếu
+    // Bảng tham chiếu: đồng bộ mã mới, không còn legacyCode
     const order = await db.collection('orders').findOne({ orderCode: 'HD-0001' });
     expect(order!.items[0].productId).toBe(String(ids.p2a));
     expect(order!.items[0].productCode).toBe(p2!.code);
-    expect(order!.items[0].legacyCode).toBe('AKAMITO262640');
+    expect(order!.items[0].legacyCode).toBeUndefined();
     expect(order!.items[1].productCode).toBe('GASCSSFF4');
-    const mv = await db.collection('stockmovements').findOne({ legacyCode: 'AKAMITO262640' });
-    expect(mv!.productId).toBe(String(ids.p2a));
+    const mv = await db.collection('stockmovements').findOne({ productId: String(ids.p2a) });
+    expect(mv!.productCode).toBe(p2!.code);
+    expect(mv!.legacyCode).toBeUndefined();
     const rc = await db.collection('importreceipts').findOne({ code: 'PN-0001' });
     expect(rc!.items[0].variantCode).toBe('GASCSSFF4CT42');
     expect(rc!.items[0].barcode).toBe('GASCSSFF4CT42');
-    expect(rc!.items[0].legacyVariantCode).toBe('GASICS497140CHTOMA42');
+    expect(rc!.items[0].legacyVariantCode).toBeUndefined();
     expect(rc!.items[1].variantCode).toBe(den.variantCode);
     const ret = await db.collection('returnexchanges').findOne({ code: 'DT-0001' });
     expect(ret!.returnItems[0].productCode).toBe('PNNMUTT');
@@ -359,28 +363,25 @@ describe('AC5: recodeProducts dry-run / apply trên DB tạm', () => {
     expect(promo!.giftItems[0].productCode).toBe('PNNMUTT');
     const sh = await db.collection('shifthandovers').findOne({ date: '2026-11-17' });
     expect(sh!.discrepancies[0].productCode).toBe('GASCSSFF4CT42');
-    expect(sh!.discrepancies[0].legacyCode).toBe('GASICS497140CHTOMA42');
+    expect(sh!.discrepancies[0].legacyCode).toBeUndefined();
 
     // Chạy lại dry-run: tất cả đã chuyển đổi
     const again = await buildRecodePlan(db);
     expect(again.stats.alreadyRecoded).toBe(5);
   }, 60000);
 
-  it('Quét tem cũ (mã cũ / mã con cũ / mã rút gọn Code128 cũ) vẫn tìm ra sản phẩm', async () => {
+  it('Chỉ tra cứu được mã mới (mã cũ không còn khớp)', async () => {
     await mongoose.connect(`${mongod.getUri()}recode_test`);
     const app = createApp();
     const oldVariant = await request(app).get('/api/v1/products/lookup?code=GASICS497140CHTOMA42');
-    expect(oldVariant.status).toBe(200);
-    expect(oldVariant.body.data.matchedBy).toBe('LEGACY_VARIANT_CODE');
-    expect(oldVariant.body.data.variant.variantCode).toBe('GASCSSFF4CT42');
+    expect(oldVariant.status).toBe(404);
     const oldRoot = await request(app).get('/api/v1/products/lookup?code=AKAMITO262640');
-    expect(oldRoot.body.data.matchedBy).toBe('LEGACY_CODE');
-    expect(oldRoot.body.data.product._id).toBe(String(ids.p2a));
-    const compact = toCompactBarcode128('GASICS497140CHTOM405', 200);
-    const compactRes = await request(app).get(`/api/v1/products/lookup?code=${compact}`);
-    expect(compactRes.status).toBe(200);
-    expect(compactRes.body.data.product.code).toBe('GASCSSFF4');
-    const search = await request(app).get('/api/v1/products?search=GASICS497140');
+    expect(oldRoot.status).toBe(404);
+    const newVariant = await request(app).get('/api/v1/products/lookup?code=GASCSSFF4CT42');
+    expect(newVariant.status).toBe(200);
+    expect(newVariant.body.data.matchedBy).toBe('VARIANT_CODE');
+    expect(newVariant.body.data.product.code).toBe('GASCSSFF4');
+    const search = await request(app).get('/api/v1/products?search=GASCSSFF4');
     expect(search.body.data[0].code).toBe('GASCSSFF4');
   }, 60000);
 });

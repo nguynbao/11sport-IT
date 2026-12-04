@@ -245,11 +245,6 @@ export async function updateBrand(ctx: ServiceContext, id: string, body: any): P
             const cateSku = String(cat?.skuCode || p.categoryCode?.charAt(0) || 'S').toUpperCase();
             const nextRootCode = `${cateSku}${update.code}${p.versionCode}`;
             if (nextRootCode !== p.code) {
-              const legacySet = new Set<string>(Array.isArray(p.legacyCodes) ? p.legacyCodes : []);
-              if (p.legacyCode) legacySet.add(String(p.legacyCode));
-              if (p.code) legacySet.add(String(p.code));
-              prodPatch.legacyCode = p.legacyCode || p.code;
-              prodPatch.legacyCodes = Array.from(legacySet);
               prodPatch.code = nextRootCode;
               prodPatch.barcode = nextRootCode;
               if (Array.isArray(p.variants) && p.variants.length > 0) {
@@ -257,13 +252,9 @@ export async function updateBrand(ctx: ServiceContext, id: string, body: any): P
                   const cPart = String(v.colorCode || '').toUpperCase();
                   const sPart = normalizeToCompactUpperCode(String(v.size || '')).replace(/[^A-Z0-9]/g, '');
                   const nextVarCode = `${nextRootCode}${cPart}${sPart}`;
-                  const vLegSet = new Set<string>(Array.isArray(v.legacyVariantCodes) ? v.legacyVariantCodes : []);
-                  if (v.legacyVariantCode) vLegSet.add(String(v.legacyVariantCode));
-                  if (v.variantCode && v.variantCode !== nextVarCode) vLegSet.add(String(v.variantCode));
+                  const { legacyVariantCode: _lvc, legacyVariantCodes: _lvcs, ...restVar } = v;
                   return {
-                    ...v,
-                    legacyVariantCode: v.legacyVariantCode || (v.variantCode !== nextVarCode ? v.variantCode : ''),
-                    legacyVariantCodes: Array.from(vLegSet),
+                    ...restVar,
                     variantCode: nextVarCode,
                     barcode: nextVarCode,
                   };

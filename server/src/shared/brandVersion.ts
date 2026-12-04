@@ -38,6 +38,7 @@ const EXTRA_ALIASES: Record<string, string[]> = {
   LINING: ['Li-Ning', 'Li Ning'],
   JOGABOLA: ['Jogarbola'],
   BITIS: ["Biti's"],
+  DALTOM: ['Dalton'],
 };
 
 function uniq<T>(arr: T[]): T[] {
@@ -132,8 +133,10 @@ export function resolveBrandForProduct<T extends BrandLike>(
   product: { brand?: string; brandName?: string; name?: string },
   brands: T[]
 ): ResolvedBrand<T> {
-  const field = String(product.brandName || product.brand || '').trim();
-  if (field && !isNoBrandToken(field)) {
+  const bn = String(product.brandName || '').trim();
+  const br = String(product.brand || '').trim();
+  const field = bn && !isNoBrandToken(bn) ? bn : br && !isNoBrandToken(br) ? br : '';
+  if (field) {
     const exact = findBrandExact(field, brands) || matchBrandInText(field, brands);
     return { brand: exact, name: exact ? exact.name : field, source: 'FIELD' };
   }
@@ -196,11 +199,16 @@ export interface BrandSeedItem {
  * `existing` = Brand đã có trong DB (giữ nguyên code).
  */
 export function buildBrandSeedList(
-  products: { brand?: string; name?: string; categoryId?: string }[],
+  products: { brand?: string; brandName?: string; name?: string; categoryId?: string }[],
   existing: BrandLike[] = []
 ): BrandSeedItem[] {
+  const enrichedExisting: BrandLike[] = existing.map((b) => {
+    const k = normalizeToCompactUpperCode(b.name);
+    const extra = EXTRA_ALIASES[k] || [];
+    return { ...b, aliases: uniq([...(b.aliases || []), ...extra]) };
+  });
   const candidates = knownBrandCandidates();
-  const pool: BrandLike[] = [...existing, ...candidates];
+  const pool: BrandLike[] = [...enrichedExisting, ...candidates];
   const byKey = new Map<string, { name: string; aliases: string[]; categoryIds: Set<string>; count: number }>();
 
   for (const p of products) {
@@ -208,21 +216,23 @@ export function buildBrandSeedList(
     if (!resolved.name) continue;
     const key = normalizeToCompactUpperCode(resolved.name);
     if (!key) continue;
+    const extra = EXTRA_ALIASES[key] || [];
     const entry =
       byKey.get(key) ||
       {
         name: resolved.name,
-        aliases: resolved.brand?.aliases ? [...resolved.brand.aliases] : [],
+        aliases: [],
         categoryIds: new Set<string>(),
         count: 0,
       };
+    entry.aliases = uniq([...entry.aliases, ...(resolved.brand?.aliases || []), ...extra]);
     if (p.categoryId) entry.categoryIds.add(String(p.categoryId));
     entry.count += 1;
     byKey.set(key, entry);
   }
 
-  const used = new Set<string>([NO_BRAND_CODE, ...existing.map((b) => b.code).filter(Boolean)]);
-  const existingByKey = new Map(existing.map((b) => [normalizeToCompactUpperCode(b.name), b]));
+  const used = new Set<string>([NO_BRAND_CODE, ...enrichedExisting.map((b) => b.code).filter(Boolean)]);
+  const existingByKey = new Map(enrichedExisting.map((b) => [normalizeToCompactUpperCode(b.name), b]));
   const result: BrandSeedItem[] = [];
 
   const fromProducts = Array.from(byKey.entries()).sort(

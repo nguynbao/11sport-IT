@@ -18,9 +18,6 @@ export interface IProductVariant {
   sellingPrice?: number;
   /** v5.0: Giá vốn riêng của biến thể (0/trống = dùng giá gốc) */
   costPrice?: number;
-  /** v5.0: Mã con cũ trước chuẩn hoá (tra cứu/quét tem cũ) */
-  legacyVariantCode?: string;
-  legacyVariantCodes?: string[];
   stockFloor1: number;
   stockFloor2: number;
   stock: number;
@@ -38,9 +35,6 @@ export interface IProduct extends Document {
   /** v5.0: Version = tên mẫu (R5) */
   versionName?: string;
   versionCode?: string;
-  /** v5.0: Mã gốc cũ trước chuẩn hoá */
-  legacyCode?: string;
-  legacyCodes?: string[];
   categoryId: string;
   categoryCode: string;
   categoryName: string;
@@ -80,8 +74,6 @@ const ProductVariantSchema = new Schema<IProductVariant>(
     colorCode: { type: String, trim: true, uppercase: true },
     sellingPrice: { type: Number, min: 0 },
     costPrice: { type: Number, min: 0 },
-    legacyVariantCode: { type: String, trim: true, uppercase: true },
-    legacyVariantCodes: { type: [String], default: undefined },
     stockFloor1: { type: Number, default: 0, min: 0 },
     stockFloor2: { type: Number, default: 0, min: 0 },
     stock: { type: Number, default: 0, min: 0 },
@@ -100,8 +92,6 @@ const ProductSchema = new Schema<IProduct>(
     brandName: { type: String, trim: true },
     versionName: { type: String, trim: true },
     versionCode: { type: String, trim: true, uppercase: true },
-    legacyCode: { type: String, trim: true, uppercase: true, index: true },
-    legacyCodes: { type: [String], default: undefined },
     categoryId: { type: String, required: true, index: true },
     categoryCode: { type: String, default: '' },
     categoryName: { type: String, default: '' },
