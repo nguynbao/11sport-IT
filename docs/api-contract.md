@@ -1498,3 +1498,59 @@ Dịch vụ **kết nối ký gửi** (thông tin tối giản: tên sản phẩ
 
 Lỗi: `400 VALIDATION_ERROR`, `400 INVALID_STATUS_TRANSITION`, `400 RACKET_LOCKED`, `403 FORBIDDEN`, `404 RACKET_NOT_FOUND`.
 
+
+
+### 2.21 Quản lý Bill nâng cao trên CMS — Dời ngày, Thêm Bill theo ngày chọn & Chỉnh sửa Bill *(v5.2)*
+
+Dành cho `CEO`, `ADMIN`, `ACCOUNTANT` trên CMS để xử lý các trường hợp nhân viên bán hàng quên bấm bill trong ngày hoặc bấm sai thông tin/sản phẩm/ngày trên bill.
+
+**Phân quyền:** `CEO`, `ADMIN`, `ACCOUNTANT`. Các vai trò khác (`SALES`, `WAREHOUSE`, `HR`, `MARKETING`) gọi các endpoint/tham số quản trị bill → `403 FORBIDDEN`.
+
+**Mở rộng Schema `Order` (`server/src/models/Order.ts`)**
+- `createdAt`: cấu hình `immutable: false` để cho phép cập nhật đồng bộ mốc ngày doanh thu trên MongoDB.
+- `editLogs[]` (`IOrderEditLog`):
+  - `_id`: `string`
+  - `action`: `'CREATE_CUSTOM_DATE' | 'MOVE_DATE' | 'EDIT_BILL'`
+  - `at`: `Date`
+  - `by`: `string` (`userId`)
+  - `byName`: `string` (`fullName`)
+  - `byRole`: `string` (`role`)
+  - `reason`: `string` (lý do kiểm toán bắt buộc)
+  - `changes`: `string[]` (tóm tắt thay đổi `trước → sau`)
+
+**Quy tắc đồng bộ ngày doanh thu:**
+- Khi truyền `orderDate` (`YYYY-MM-DD`, chấp nhận cả ngày quá khứ, hôm nay và tương lai), `orderTime` (`HH:mm`, tùy chọn) và `shiftCode` (`SHIFT_1` | `SHIFT_2` | `BOTH`, tùy chọn):
+  - Đồng bộ cả `createdAt`, `confirmedAt` (nếu `status !== 'DRAFT'`), `shiftDate = orderDate` và `shiftCode`.
+  - Đảm bảo Dashboard Doanh thu (`/reports/revenue-dashboard`), Báo cáo nhân viên (`/reports/staff-activity`), Lọc đơn (`/orders`) và Hóa đơn PDF hiển thị khớp 100%.
+
+**Endpoints cập nhật & bổ sung** (prefix `/api/v1`, cần đăng nhập, response `{ data, meta }`)
+
+| Method | Path | Quyền | Mô tả |
+|---|---|---|---|
+| GET | `/orders` | Đã đăng nhập | Mở rộng query lọc khoảng ngày: `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`) bên cạnh `date`, `shiftCode`, `status`, `paymentMethod`, `debtStatus`, `search`, `page`, `pageSize`. |
+| POST | `/orders` | `CEO`/`ADMIN`/`ACCOUNTANT` (khi truyền trường quản trị) | Mở rộng body tùy chọn: `orderDate` (`YYYY-MM-DD`), `orderTime` (`HH:mm`), `shiftCode` (`SHIFT_1`\|`SHIFT_2`\|`BOTH`), `soldByStaffId` (gán nhân viên bán `createdBy`/`createdByName`), `reason` (bắt buộc khi truyền `orderDate` hoặc tạo từ CMS quản trị). Vẫn kiểm tra & trừ tồn Kho Tầng 1 như đơn bán chuẩn. |
+| PATCH | `/orders/:id/date` | `CEO`, `ADMIN`, `ACCOUNTANT` | Dời nhanh ngày/giờ/ca của bill (hỗ trợ cả đơn `DRAFT`, `PAID`, `PARTIALLY_RETURNED`, `FULLY_RETURNED`). Body: `{ "orderDate": "YYYY-MM-DD"*, "orderTime"?: "HH:mm", "shiftCode"?: "SHIFT_1" \| "SHIFT_2" \| "BOTH", "reason": string* }`. Không làm thay đổi tồn kho, lưu `editLogs`. |
+| PATCH | `/orders/:id/admin-edit` | `CEO`, `ADMIN`, `ACCOUNTANT` | Chỉnh sửa toàn diện hóa đơn (`DRAFT` hoặc `PAID`, khóa nguyên tử `withOrderLock`). Body: `{ "orderDate"?: "YYYY-MM-DD", "orderTime"?: "HH:mm", "shiftCode"?, "soldByStaffId"?, "customerName"?, "customerPhone"?, "items"?, "billDiscountType"?, "billDiscountValue"?, "paymentMethod"?, "paymentMethodDetail"?, "splitPayments"?, "hasCardFee"?, "cardFeePercent"?, "debtAmount"?, "debtDueDate"?, "note"?, "status"?: "DRAFT" \| "PAID", "reason": string* }`. |
+
+**Quy tắc khóa tài chính & bù trừ tồn kho trên `PATCH /orders/:id/admin-edit`:**
+1. **Đơn đã khóa tài chính** (đã có phiếu `ReturnExchange`, `returnedQuantity > 0`, `PARTIALLY_RETURNED`/`FULLY_RETURNED`, hoặc đã có `debtPayments`/`debtAdjustments`):
+   - Cho phép cập nhật: `orderDate`, `orderTime`, `shiftCode`, `soldByStaffId`, `customerName`, `customerPhone`, `debtDueDate`, `note`.
+   - Mọi thay đổi làm đổi `items`, giảm giá, PTTT, phí thẻ hoặc số tiền/công nợ → chặn `400 ORDER_LOCKED_BY_RETURN_OR_DEBT`.
+2. **Đơn chưa khóa tài chính (`PAID`):**
+   - Tính chênh lệch số lượng từng `(productId, color, size)` giữa đơn cũ và đơn mới:
+     - Phần giảm (`delta < 0`): hoàn tồn vào `FLOOR_1`, ghi `StockMovement` (`ADJUSTMENT`, `+abs(delta)`).
+     - Phần tăng (`delta > 0`): kiểm tra tồn `FLOOR_1` chỉ trên phần tăng thêm (hỗ trợ tự tách bộ nếu cần), trừ tồn `FLOOR_1`, ghi `StockMovement` (`SALE`, `-delta`).
+   - **Bảo toàn & kiểm tra phân bổ thanh toán hỗn hợp (`paymentMethod === "OTHER"`, `splitPayments`)**:
+     - Nếu client không truyền `splitPayments` khi sửa đơn `OTHER`, server giữ nguyên `existingOrder.splitPayments` (không xóa về `[]`). Nếu tổng tiền thực thu (`paidAmount`) hoặc `debtAmount` thay đổi khiến phân bổ cũ không còn khớp, trả lỗi `400 SPLIT_PAYMENT_MISMATCH` yêu cầu gửi kèm `splitPayments` mới.
+     - Trên đơn `PAID` dùng `OTHER`, không cho phép xóa trắng `splitPayments` đã có khi `paidAmount > 0` (`400 SPLIT_PAYMENT_REQUIRED`), và bắt buộc tổng các khoản `CASH + BANKING + CARD` trong `splitPayments` bằng `paidAmount` (và khoản `DEBT` bằng `debtAmount`) để đối soát ca (`computeShiftOrdersSummary`) không ghi nhận nhầm sang tiền mặt.
+   - Đồng bộ lại `totalOrders`, `totalSpent` & `lastOrderAt` trên `Customer` (kể cả khi đổi SĐT sang khách khác hoặc dời ngày).
+   - Ghi chi tiết trước/sau vào `order.editLogs[]` (bao gồm cả thay đổi chiết khấu dòng, chiết khấu bill, phí thẻ và phân bổ thanh toán hỗn hợp).
+
+**Mã lỗi mới / sử dụng:**
+- `400 INVALID_ORDER_DATE` — Ngày/giờ hóa đơn sai định dạng hoặc không tồn tại trên lịch.
+- `400 EDIT_REASON_REQUIRED` — Thiếu lý do dời ngày / chỉnh sửa / tạo bù hóa đơn (tối thiểu 3 ký tự).
+- `400 ORDER_LOCKED_BY_RETURN_OR_DEBT` — Đơn đã phát sinh Đổi/Trả hoặc thu nợ, không được sửa sản phẩm/số tiền.
+- `400 SPLIT_PAYMENT_REQUIRED` — Xóa mất phân bổ thanh toán hỗn hợp trên đơn `PAID` (`OTHER`) đang có thực thu.
+- `400 SPLIT_PAYMENT_MISMATCH` — Tổng phân bổ thanh toán hỗn hợp (`splitPayments`) không khớp `paidAmount` / `debtAmount` của hóa đơn.
+- `404 STAFF_NOT_FOUND` — `soldByStaffId` không tồn tại.
+- `403 FORBIDDEN` — Vai trò không có quyền quản trị hóa đơn.

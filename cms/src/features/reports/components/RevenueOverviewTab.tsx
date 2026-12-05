@@ -2,9 +2,10 @@
 
 import { formatVND } from "@/shared/utils/format";
 import {
-BarChart3,
-Calendar,
-LineChart
+  BarChart3,
+  Calendar,
+  Clock,
+  LineChart,
 } from "lucide-react";
 import { PaginationBar } from "@/shared/ui/PaginationBar";
 import { RevenueDashboardViewModel } from "../hooks/useRevenueDashboard";
@@ -14,6 +15,8 @@ import { RevenueLineChart } from "./RevenueLineChart";
 
 export function RevenueOverviewTab({ vm }: { vm: RevenueDashboardViewModel }) {
   const {
+    fromDate,
+    toDate,
     chartType,
     setChartType,
     chartGroupBy,
@@ -121,7 +124,11 @@ export function RevenueOverviewTab({ vm }: { vm: RevenueDashboardViewModel }) {
                 <div className="text-[11px] font-bold uppercase text-slate-500 flex flex-wrap items-center justify-between gap-2">
                   <span>
                     {chartGroupBy === "HOUR"
-                      ? `Biểu đồ theo khung giờ (${chartSeries.length} mốc giờ)`
+                      ? fromDate && toDate && fromDate === toDate
+                        ? `Biểu đồ theo khung giờ ngày ${fromDate.split("-").reverse().join("/")} (${chartSeries.length} mốc giờ)`
+                        : fromDate && toDate
+                          ? `Biểu đồ cộng gộp theo khung giờ (${fromDate.split("-").reverse().join("/")} – ${toDate.split("-").reverse().join("/")})`
+                          : `Biểu đồ cộng gộp theo khung giờ (${reversedDaily.length > 0 ? `${reversedDaily.length} ngày` : `${chartSeries.length} mốc giờ`})`
                       : chartGroupBy === "DAY"
                         ? `Biểu đồ ${chartSeries.length} ngày trong kỳ`
                         : `Biểu đồ doanh thu qua ${chartSeries.length} tháng`}{" "}
@@ -134,7 +141,7 @@ export function RevenueOverviewTab({ vm }: { vm: RevenueDashboardViewModel }) {
                     <span className="inline-flex items-center gap-1.5 text-brand-ink">
                       <span className="w-3 h-3 rounded-sm bg-teal-500 inline-block" /> Doanh thu thực tế
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-brand-ink">
+                    <span className="inline-flex items-center gap-1.5 text-slate-900">
                       <span className="w-3 h-3 rounded-sm bg-[#212121] inline-block" /> Lãi gộp
                     </span>
                   </div>
@@ -335,7 +342,11 @@ export function RevenueOverviewTab({ vm }: { vm: RevenueDashboardViewModel }) {
                         >
                           <div className="flex items-center justify-between gap-2 font-mono">
                             <span className="font-bold text-slate-800 flex items-center gap-1.5 min-w-0 truncate">
-                              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              {chartGroupBy === "HOUR" ? (
+                                <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              ) : (
+                                <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              )}
                               <span className="truncate">{d.fullLabel}</span>
                               <span className="text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
                                 {d.orders} đơn · {d.unitsSold} SP
@@ -344,13 +355,16 @@ export function RevenueOverviewTab({ vm }: { vm: RevenueDashboardViewModel }) {
                             <span className="text-right shrink-0 whitespace-nowrap">
                               <strong className="text-brand-ink">{formatVND(d.netRevenue)}</strong>
                               <span className="text-slate-400 mx-1">·</span>
-                              <span className={`font-bold ${d.grossProfit >= 0 ? "text-brand-ink" : "text-red-600"}`}>
+                              <span className={`font-bold ${d.grossProfit >= 0 ? "text-slate-900" : "text-red-600"}`}>
                                 Lãi: {formatVND(d.grossProfit)}
                               </span>
                             </span>
                           </div>
                           <div className="space-y-1">
-                            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden"
+                              title={`Doanh thu thực tế: ${formatVND(d.netRevenue)}`}
+                            >
                               <div
                                 className="h-full bg-teal-500 rounded-full animate-chart-grow-x transition-all duration-500"
                                 style={{
@@ -359,9 +373,12 @@ export function RevenueOverviewTab({ vm }: { vm: RevenueDashboardViewModel }) {
                                 }}
                               />
                             </div>
-                            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden"
+                              title={`Lãi gộp: ${formatVND(d.grossProfit)}`}
+                            >
                               <div
-                                className={`h-full rounded-full animate-chart-grow-x transition-all duration-500 ${d.grossProfit >= 0 ? "bg-teal-600" : "bg-red-500"
+                                className={`h-full rounded-full animate-chart-grow-x transition-all duration-500 ${d.grossProfit >= 0 ? "bg-[#212121]" : "bg-red-500"
                                   }`}
                                 style={{
                                   width: `${profPct}%`,

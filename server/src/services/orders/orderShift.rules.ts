@@ -1,6 +1,12 @@
 import type { OrderShiftCode } from "../../models/Order";
+import { ApiError } from "../../shared/errors";
 
 const ORDER_MANAGER_ROLES = new Set(["CEO", "ADMIN", "ACCOUNTANT", "HR"]);
+export const BILL_MANAGER_ROLES = ["CEO", "ADMIN", "ACCOUNTANT"] as const;
+
+export function canManageOrderBill(role?: string | null): boolean {
+  return (BILL_MANAGER_ROLES as readonly string[]).includes(String(role || "").trim().toUpperCase());
+}
 
 export function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -8,6 +14,10 @@ export function pad2(n: number): string {
 
 export function toLocalDateStr(d = new Date()): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+export function toLocalTimeStr(d = new Date()): string {
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
 export function inferShiftCodeFromTime(d = new Date()): 'SHIFT_1' | 'SHIFT_2' {
@@ -169,6 +179,114 @@ export function parseDueDateInput(raw: unknown): Date | null {
   const dt = new Date(str);
   if (isNaN(dt.getTime())) return null;
   return dt;
+}
+
+export function requireEditReason(raw: unknown): string {
+  const clean = String(raw ?? '').trim();
+  if (clean.length < 3) {
+    throw new ApiError(
+      400,
+      'EDIT_REASON_REQUIRED',
+      'Vui lòng nhập lý do dời ngày / điều chỉnh hóa đơn (tối thiểu 3 ký tự)',
+      { reason: 'Bắt buộc nhập lý do (tối thiểu 3 ký tự)' }
+    );
+  }
+  return clean;
+}
+
+export function resolveCustomOrderDateTime(params: {
+  orderDate: unknown;
+  orderTime?: unknown;
+  shiftCode?: unknown;
+  fallbackTimeFrom?: Date | null;
+  now?: Date;
+}): {
+  targetDate: Date;
+  shiftDate: string;
+  shiftCode: OrderShiftCode;
+} {
+  const rawDate = String(params.orderDate ?? '').trim();
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
+  if (!dateMatch) {
+    throw new ApiError(
+      400,
+      'INVALID_ORDER_DATE',
+      'Định dạng ngày hóa đơn không hợp lệ (yêu cầu YYYY-MM-DD)',
+      { orderDate: 'Định dạng hợp lệ: YYYY-MM-DD' }
+    );
+  }
+
+  const year = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const day = Number(dateMatch[3]);
+  const testCal = new Date(year, month - 1, day, 12, 0, 0, 0);
+  if (
+    isNaN(testCal.getTime()) ||
+    testCal.getFullYear() !== year ||
+    testCal.getMonth() !== month - 1 ||
+    testCal.getDate() !== day
+  ) {
+    throw new ApiError(
+      400,
+      'INVALID_ORDER_DATE',
+      `Ngày hóa đơn "${rawDate}" không tồn tại trên lịch`,
+      { orderDate: 'Ngày không hợp lệ' }
+    );
+  }
+
+  const rawShift = String(params.shiftCode ?? '').trim().toUpperCase();
+  const explicitShift: OrderShiftCode | null =
+    rawShift === 'SHIFT_1' || rawShift === 'SHIFT_2' || rawShift === 'BOTH'
+      ? (rawShift as OrderShiftCode)
+      : null;
+
+  const now = params.now || new Date();
+  const rawTime = params.orderTime !== undefined && params.orderTime !== null
+    ? String(params.orderTime).trim()
+    : '';
+
+  let hours: number;
+  let minutes: number;
+  let seconds = 0;
+
+  if (rawTime) {
+    const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(rawTime);
+    if (!timeMatch) {
+      throw new ApiError(
+        400,
+        'INVALID_ORDER_DATE',
+        'Định dạng giờ bán không hợp lệ (yêu cầu HH:mm)',
+        { orderTime: 'Định dạng hợp lệ: HH:mm' }
+      );
+    }
+    hours = Number(timeMatch[1]);
+    minutes = Number(timeMatch[2]);
+    seconds = timeMatch[3] ? Number(timeMatch[3]) : 0;
+  } else if (params.fallbackTimeFrom && !isNaN(new Date(params.fallbackTimeFrom).getTime())) {
+    const fb = new Date(params.fallbackTimeFrom);
+    hours = fb.getHours();
+    minutes = fb.getMinutes();
+    seconds = fb.getSeconds();
+  } else if (explicitShift === 'SHIFT_2') {
+    hours = 18;
+    minutes = 30;
+  } else if (rawDate === toLocalDateStr(now)) {
+    hours = now.getHours();
+    minutes = now.getMinutes();
+    seconds = now.getSeconds();
+  } else {
+    hours = 10;
+    minutes = 0;
+  }
+
+  const targetDate = new Date(year, month - 1, day, hours, minutes, seconds, 0);
+  const shiftCode: OrderShiftCode = explicitShift || inferShiftCodeFromTime(targetDate);
+
+  return {
+    targetDate,
+    shiftDate: rawDate,
+    shiftCode,
+  };
 }
 
 // GET /api/v1/customers/lookup?phone=...

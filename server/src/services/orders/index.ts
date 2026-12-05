@@ -1,5 +1,8 @@
 export {
+  BILL_MANAGER_ROLES,
+  canManageOrderBill,
   toLocalDateStr,
+  toLocalTimeStr,
   inferShiftCodeFromTime,
   isSalesOnlyUser,
   getShiftDisplayLabel,
@@ -9,10 +12,13 @@ export {
   isOrderInSalesCurrentShift,
   computeShiftOrdersSummary,
   parseDueDateInput,
+  requireEditReason,
+  resolveCustomOrderDateTime,
 } from './orderShift.rules';
 
 export { lookupCustomer, listCustomers } from './customer.service';
 export { payOrderDebt } from './debtPayment.service';
+export { moveOrderDate, adminEditOrder } from './orderAdmin.service';
 export {
   resolveStaffShiftForDate,
   resolveOrderShiftOnWrite,

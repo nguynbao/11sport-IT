@@ -15,6 +15,8 @@ export function useOrdersReturns({ onOpenInvoice }: { onOpenInvoice: (order: Ord
   const [statusFilter, setStatusFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
   const [debtFilter, setDebtFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [returnTypeFilter, setReturnTypeFilter] = useState("");
   const [ordPage, setOrdPage] = useState(1);
   const [ordPageSize, setOrdPageSizeState] = useState<number>(DEFAULT_PAGE_SIZE);
@@ -34,7 +36,7 @@ export function useOrdersReturns({ onOpenInvoice }: { onOpenInvoice: (order: Ord
   useEffect(() => {
     setOrdPage(1);
     setRetPage(1);
-  }, [debouncedSearch, statusFilter, paymentFilter, debtFilter]);
+  }, [debouncedSearch, statusFilter, paymentFilter, debtFilter, fromDate, toDate]);
 
   useEffect(() => {
     setRetPage(1);
@@ -47,6 +49,8 @@ export function useOrdersReturns({ onOpenInvoice }: { onOpenInvoice: (order: Ord
       if (statusFilter) q.set("status", statusFilter);
       if (paymentFilter) q.set("paymentMethod", paymentFilter);
       if (debtFilter) q.set("debtStatus", debtFilter);
+      if (fromDate) q.set("from", fromDate);
+      if (toDate) q.set("to", toDate);
       q.set("page", String(ordPage));
       q.set("pageSize", String(ordPageSize));
 
@@ -77,7 +81,7 @@ export function useOrdersReturns({ onOpenInvoice }: { onOpenInvoice: (order: Ord
     } catch {
       // ignore
     }
-  }, [debouncedSearch, statusFilter, paymentFilter, debtFilter, returnTypeFilter, ordPage, ordPageSize, retPage, retPageSize]);
+  }, [debouncedSearch, statusFilter, paymentFilter, debtFilter, fromDate, toDate, returnTypeFilter, ordPage, ordPageSize, retPage, retPageSize]);
 
   const setOrdPageSize = (sz: number) => {
     setOrdPageSizeState(sz);
@@ -105,7 +109,7 @@ export function useOrdersReturns({ onOpenInvoice }: { onOpenInvoice: (order: Ord
     }
     setActionMsg(null);
     try {
-      const res = await apiRequest<Order>(`${API_ENDPOINTS.ORDERS.byId(ord._id)}/confirm`, {
+      const res = await apiRequest<Order>(API_ENDPOINTS.ORDERS.confirm(ord._id), {
         method: "POST",
         body: JSON.stringify({}),
       });
@@ -193,9 +197,14 @@ export function useOrdersReturns({ onOpenInvoice }: { onOpenInvoice: (order: Ord
     setPaymentFilter,
     debtFilter,
     setDebtFilter,
+    fromDate,
+    setFromDate,
+    toDate,
+    setToDate,
     returnTypeFilter,
     setReturnTypeFilter,
     actionMsg,
+    setActionMsg,
     loadData,
     displayedOrders,
     displayedReturns,

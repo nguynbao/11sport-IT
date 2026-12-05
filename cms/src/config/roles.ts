@@ -60,7 +60,12 @@ export const ROLE_ALLOWED_MODULES: Record<string, CmsModuleType[]> = {
 };
 
 export const RETURN_ALLOWED_ROLES = ["CEO", "ADMIN", "ACCOUNTANT"] as const;
+export const BILL_MANAGER_ROLES = ["CEO", "ADMIN", "ACCOUNTANT"] as const;
 
 export function canProcessReturn(role?: string): boolean {
   return (RETURN_ALLOWED_ROLES as readonly string[]).includes(String(role || "").toUpperCase());
+}
+
+export function canManageBills(role?: string): boolean {
+  return (BILL_MANAGER_ROLES as readonly string[]).includes(String(role || "").toUpperCase());
 }

@@ -62,7 +62,15 @@ export const API_ENDPOINTS = {
   ORDERS: {
     BASE: "/orders",
     byId: (id: string) => `/orders/${id}`,
+    confirm: (id: string) => `/orders/${id}/confirm`,
+    moveDate: (id: string) => `/orders/${id}/date`,
+    adminEdit: (id: string) => `/orders/${id}/admin-edit`,
     debtPayment: (id: string) => `/orders/${id}/debt-payment`,
+  },
+
+  CUSTOMERS: {
+    BASE: "/customers",
+    LOOKUP: "/customers/lookup",
   },
 
   RETURNS: {

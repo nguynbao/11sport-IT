@@ -5,11 +5,13 @@ import {
   productRepo,
   returnExchangeRepo,
   shiftAssignmentRepo,
+  staffRepo,
   stockMovementRepo,
 } from "../../repositories";
 import type {
   DebtStatus,
   DiscountType,
+  IOrderEditLog,
   IOrderItem,
   ISplitPaymentItem,
   OrderShiftCode,
@@ -31,6 +33,7 @@ import {
   getVariantFloorStocks,
 } from "../inventory";
 import {
+  canManageOrderBill,
   computeShiftOrdersSummary,
   getOrderEffectiveShiftAndDate,
   getSalesAllowedBillDates,
@@ -39,8 +42,11 @@ import {
   isOrderInSalesCurrentShift,
   isSalesOnlyUser,
   parseDueDateInput,
+  requireEditReason,
+  resolveCustomOrderDateTime,
   SALES_MAX_BILL_CHECK_DAYS,
   toLocalDateStr,
+  toLocalTimeStr,
 } from "./orderShift.rules";
 
 export async function resolveStaffShiftForDate(
@@ -128,7 +134,18 @@ async function generateNextOrderCode(): Promise<string> {
   return `HD-${String(maxNum + 1).padStart(4, '0')}`;
 }
 
-async function prepareOrderData(body: any, isDraft: boolean) {
+export interface PrepareOrderOptions {
+  heldQtyByCheckKey?: Map<string, number>;
+  heldQtyByProdId?: Map<string, number>;
+  existingItemsForPricing?: IOrderItem[];
+  allowCustomUnitPrice?: boolean;
+}
+
+export async function prepareOrderData(
+  body: any,
+  isDraft: boolean,
+  options?: PrepareOrderOptions
+) {
   const {
     customerName,
     customerPhone,
@@ -210,9 +227,35 @@ async function prepareOrderData(body: any, isDraft: boolean) {
 
     // v5.0 (R8): giá hiệu lực theo biến thể (màu + size), fallback giá sản phẩm gốc
     const variantPricing = resolveVariantPricing(product, itemColor, itemSize);
+    const existingPricingMatch = options?.existingItemsForPricing?.find(
+      (ei) =>
+        String(ei.productId) === String(product._id) &&
+        buildVariantKey(ei.color || '', ei.size || '') === buildVariantKey(itemColor, itemSize)
+    );
+    const customUnitPrice =
+      options?.allowCustomUnitPrice &&
+      rawItem.originalUnitPrice !== undefined &&
+      rawItem.originalUnitPrice !== null &&
+      Number(rawItem.originalUnitPrice) > 0
+        ? Math.round(Number(rawItem.originalUnitPrice))
+        : 0;
+    const effectiveSellingPrice =
+      customUnitPrice > 0
+        ? customUnitPrice
+        : variantPricing.sellingPrice > 0
+          ? existingPricingMatch &&
+            Number(existingPricingMatch.originalUnitPrice) > 0 &&
+            rawItem.useCatalogPrice !== true
+            ? Number(existingPricingMatch.originalUnitPrice)
+            : variantPricing.sellingPrice
+          : Number(existingPricingMatch?.originalUnitPrice) || 0;
+    const effectiveUnitCost =
+      existingPricingMatch?.unitCost !== undefined && existingPricingMatch?.unitCost !== null
+        ? Number(existingPricingMatch.unitCost)
+        : variantPricing.costPrice;
 
     // BR-04: Chặn bán sản phẩm có sellingPrice <= 0 (trừ khi chọn làm hàng tặng)
-    if (!isGift && variantPricing.sellingPrice <= 0) {
+    if (!isGift && effectiveSellingPrice <= 0) {
       throw new ApiError(
         400,
         'PRODUCT_PRICE_NOT_SET',
@@ -229,8 +272,8 @@ async function prepareOrderData(body: any, isDraft: boolean) {
     const totalRequestedForVariant = (requestedQtyByVariant.get(variantKey) || 0) + qty;
     requestedQtyByVariant.set(variantKey, totalRequestedForVariant);
 
-    const originalUnitPrice = variantPricing.sellingPrice;
-    const unitCost = variantPricing.costPrice;
+    const originalUnitPrice = effectiveSellingPrice;
+    const unitCost = effectiveUnitCost;
 
     if (isGift) {
       orderItems.push({
@@ -326,9 +369,12 @@ async function prepareOrderData(body: any, isDraft: boolean) {
       const displayProductName = formatProductWithVariant(product.name, itemColor, itemSize);
       const vStocks = hasVariant ? getVariantFloorStocks(product, itemColor, itemSize) : floors;
       const currentRetailFloor1 = vStocks.stockFloor1;
-      const neededQty = hasVariant
+      const alreadyHeldForKey = options?.heldQtyByCheckKey?.get(checkKey) || 0;
+      const rawNeededQty = hasVariant
         ? requestedQtyByVariant.get(checkKey) || 0
         : requestedQtyByProdId.get(prodKey) || 0;
+      const neededQty = Math.max(0, rawNeededQty - alreadyHeldForKey);
+      if (neededQty <= 0) continue;
 
       if (currentRetailFloor1 < neededQty) {
         const parentSetId = String(product.parentSetProductId || '').trim();
@@ -349,7 +395,11 @@ async function prepareOrderData(body: any, isDraft: boolean) {
             ? getVariantFloorStocks(parentProduct, itemColor, itemSize)
             : parentFloors;
 
-          const directSetInCart = requestedQtyByProdId.get(parentId) || 0;
+          const alreadyHeldParent = options?.heldQtyByProdId?.get(parentId) || 0;
+          const directSetInCart = Math.max(
+            0,
+            (requestedQtyByProdId.get(parentId) || 0) - alreadyHeldParent
+          );
           const alreadyPlannedSets = plannedSetsBySetId.get(parentId) || 0;
           const parentAvailFloor1 = Math.max(
             0,
@@ -504,6 +554,14 @@ async function prepareOrderData(body: any, isDraft: boolean) {
     debtAmount <= 0 ? 'NONE' : paidAmount <= 0 ? 'UNPAID' : 'PARTIAL';
   const debtDueDate = debtAmount > 0 ? parseDueDateInput(rawBodyDebtDueDate) : null;
 
+  if (method === 'OTHER' && cleanSplitPayments.length > 0 && debtAmount > 0) {
+    const debtEntries = cleanSplitPayments.filter((s) => s.method === 'DEBT');
+    const debtFromEntries = debtEntries.reduce((sum, s) => sum + s.amount, 0);
+    if (debtEntries.length === 1 && debtFromEntries === 0) {
+      debtEntries[0].amount = debtAmount;
+    }
+  }
+
   return {
     cleanPhone,
     existingCustomer,
@@ -533,12 +591,14 @@ async function prepareOrderData(body: any, isDraft: boolean) {
   };
 }
 
-async function applyPaidOrderSideEffects(
+export async function applyPaidOrderSideEffects(
   orderId: string,
   orderCode: string,
   prepared: Awaited<ReturnType<typeof prepareOrderData>>,
-  user: any
+  user: any,
+  orderAt?: Date
 ) {
+  const effectiveOrderAt = orderAt || new Date();
   let customer = prepared.existingCustomer;
   if (!customer) {
     customer = await customerRepo.create({
@@ -546,14 +606,17 @@ async function applyPaidOrderSideEffects(
       name: prepared.finalCustomerName,
       totalOrders: 1,
       totalSpent: prepared.totalAmount,
-      lastOrderAt: new Date(),
+      lastOrderAt: effectiveOrderAt,
     });
   } else {
+    const prevLast = customer.lastOrderAt ? new Date(customer.lastOrderAt).getTime() : 0;
+    const nextLast =
+      effectiveOrderAt.getTime() >= prevLast ? effectiveOrderAt : new Date(customer.lastOrderAt!);
     customer = await customerRepo.updateById(customer._id, {
       name: prepared.finalCustomerName,
       totalOrders: (customer.totalOrders || 0) + 1,
       totalSpent: (customer.totalSpent || 0) + prepared.totalAmount,
-      lastOrderAt: new Date(),
+      lastOrderAt: nextLast,
     });
   }
 
@@ -740,6 +803,8 @@ export async function listOrders(ctx: ServiceContext, query: any): Promise<Servi
       paymentMethod,
       debtStatus,
       date: queryDate,
+      from: queryFrom,
+      to: queryTo,
       shiftCode: queryShiftCode,
     } = query || {};
     const allOrders = await orderRepo.find({}, { createdAt: -1 });
@@ -751,6 +816,12 @@ export async function listOrders(ctx: ServiceContext, query: any): Promise<Servi
       const eff = getOrderEffectiveShiftAndDate(o);
       if (typeof queryDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(queryDate.trim())) {
         if (eff.shiftDate !== queryDate.trim()) return false;
+      }
+      if (typeof queryFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(queryFrom.trim())) {
+        if (eff.shiftDate < queryFrom.trim()) return false;
+      }
+      if (typeof queryTo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(queryTo.trim())) {
+        if (eff.shiftDate > queryTo.trim()) return false;
       }
       if (typeof queryShiftCode === 'string' && queryShiftCode.trim() && queryShiftCode !== 'ALL') {
         if (eff.shiftCode !== queryShiftCode.trim().toUpperCase()) return false;
@@ -809,7 +880,11 @@ export async function listOrders(ctx: ServiceContext, query: any): Promise<Servi
       : baseFiltered;
 
     const totalRevenue = filtered.reduce(
-      (s, o) => s + (String(o.status) === 'CANCELLED' ? 0 : Number(o.totalAmount) || 0),
+      (s, o) =>
+        s +
+        (o.status === 'DRAFT' || String(o.status) === 'CANCELLED'
+          ? 0
+          : Number(o.totalAmount) || 0),
       0
     );
     const totalDebtRemaining = filtered.reduce(
@@ -863,14 +938,97 @@ export async function createOrder(ctx: ServiceContext, body: any): Promise<Servi
   const rawStatus = String(body?.status || '').toUpperCase();
     const isDraft = Boolean(body?.isDraft) || rawStatus === 'DRAFT';
 
-    const prepared = await prepareOrderData(body, isDraft);
-    const orderCode = await generateNextOrderCode();
+    const hasCustomDateInput =
+      (body?.orderDate !== undefined && String(body.orderDate).trim() !== '') ||
+      (body?.orderTime !== undefined && String(body.orderTime).trim() !== '');
+    const hasCustomSellerInput =
+      body?.soldByStaffId !== undefined && String(body.soldByStaffId).trim() !== '';
+
+    if (hasCustomDateInput || hasCustomSellerInput) {
+      if (!canManageOrderBill(ctx.user?.role)) {
+        throw new ApiError(
+          403,
+          'FORBIDDEN',
+          'Chỉ Giám đốc (CEO), Quản lý (ADMIN) hoặc Kế toán (ACCOUNTANT) mới có quyền tạo hóa đơn theo ngày tùy chọn hoặc gán nhân viên bán'
+        );
+      }
+    }
+
     const now = new Date();
-    const { shiftDate, shiftCode } = await resolveOrderShiftOnWrite(
-      ctx.user,
-      body?.shiftCode,
-      now
-    );
+    let targetDate = now;
+    let shiftDate: string;
+    let shiftCode: OrderShiftCode;
+    let editLogs: IOrderEditLog[] = [];
+
+    let sellerId = ctx.user?.userId || 'SALES';
+    let sellerName = ctx.user?.fullName || 'Nhân viên bán hàng';
+
+    if (hasCustomSellerInput) {
+      const targetStaffId = String(body.soldByStaffId).trim();
+      const targetStaff = await staffRepo.findById(targetStaffId);
+      if (!targetStaff) {
+        throw new ApiError(404, 'STAFF_NOT_FOUND', 'Không tìm thấy nhân viên bán hàng đã chọn');
+      }
+      sellerId = String(targetStaff._id);
+      sellerName = targetStaff.fullName;
+    }
+
+    if (hasCustomDateInput) {
+      const effectiveDateInput =
+        body?.orderDate !== undefined && String(body.orderDate).trim() !== ''
+          ? body.orderDate
+          : toLocalDateStr(now);
+      const customResolved = resolveCustomOrderDateTime({
+        orderDate: effectiveDateInput,
+        orderTime: body?.orderTime,
+        shiftCode: body?.shiftCode,
+        now,
+      });
+      const reason = requireEditReason(body?.reason);
+      targetDate = customResolved.targetDate;
+      shiftDate = customResolved.shiftDate;
+      shiftCode = customResolved.shiftCode;
+
+      editLogs = [
+        {
+          _id: `el_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          action: 'CREATE_CUSTOM_DATE',
+          at: now,
+          by: ctx.user?.userId || 'ADMIN',
+          byName: ctx.user?.fullName || 'Quản trị viên',
+          byRole: ctx.user?.role || 'ADMIN',
+          reason,
+          changes: [
+            `Tạo hóa đơn ngày ${shiftDate} ${toLocalTimeStr(targetDate)} (${shiftCode})`,
+            `Nhân viên bán: ${sellerName}`,
+          ],
+        },
+      ];
+    } else {
+      const resolvedShift = await resolveOrderShiftOnWrite(ctx.user, body?.shiftCode, now);
+      shiftDate = resolvedShift.shiftDate;
+      shiftCode = resolvedShift.shiftCode;
+
+      if (hasCustomSellerInput && body?.reason && String(body.reason).trim().length >= 3) {
+        editLogs = [
+          {
+            _id: `el_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            action: 'CREATE_CUSTOM_DATE',
+            at: now,
+            by: ctx.user?.userId || 'ADMIN',
+            byName: ctx.user?.fullName || 'Quản trị viên',
+            byRole: ctx.user?.role || 'ADMIN',
+            reason: String(body.reason).trim(),
+            changes: [`Tạo hóa đơn trên CMS — Nhân viên bán: ${sellerName}`],
+          },
+        ];
+      }
+    }
+
+    const prepared = await prepareOrderData(body, isDraft, {
+      allowCustomUnitPrice: canManageOrderBill(ctx.user?.role),
+    });
+    const orderCode = await generateNextOrderCode();
 
     const createdOrder = await orderRepo.create({
       orderCode,
@@ -902,11 +1060,13 @@ export async function createOrder(ctx: ServiceContext, body: any): Promise<Servi
       status: isDraft ? 'DRAFT' : 'PAID',
       shiftDate,
       shiftCode,
-      createdBy: ctx.user?.userId || 'SALES',
-      createdByName: ctx.user?.fullName || 'Nhân viên bán hàng',
-      confirmedBy: isDraft ? '' : ctx.user?.userId || 'SALES',
-      confirmedByName: isDraft ? '' : ctx.user?.fullName || 'Nhân viên bán hàng',
-      confirmedAt: isDraft ? null : now,
+      createdBy: sellerId,
+      createdByName: sellerName,
+      confirmedBy: isDraft ? '' : ctx.user?.userId || sellerId,
+      confirmedByName: isDraft ? '' : ctx.user?.fullName || sellerName,
+      confirmedAt: isDraft ? null : targetDate,
+      editLogs,
+      createdAt: targetDate,
     });
 
     if (!isDraft) {
@@ -914,7 +1074,8 @@ export async function createOrder(ctx: ServiceContext, body: any): Promise<Servi
         createdOrder._id,
         createdOrder.orderCode,
         prepared,
-        ctx.user
+        ctx.user,
+        targetDate
       );
       if (customer && !createdOrder.customerId) {
         await orderRepo.updateById(createdOrder._id, { customerId: customer._id });
