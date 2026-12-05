@@ -11,6 +11,8 @@ import {
   putOrders_ByIdHandler,
   postOrders_ByIdConfirmHandler,
   postOrders_ByIdDebtPaymentHandler,
+  patchOrders_ByIdDateHandler,
+  patchOrders_ByIdAdminEditHandler,
   deleteOrders_ByIdHandler,
 } from '../controllers/ordersCustomers.controller';
 
@@ -28,4 +30,6 @@ ordersCustomersRouter.post('/orders', postOrdersHandler);
 ordersCustomersRouter.put('/orders/:id', putOrders_ByIdHandler);
 ordersCustomersRouter.post('/orders/:id/confirm', postOrders_ByIdConfirmHandler);
 ordersCustomersRouter.post('/orders/:id/debt-payment', postOrders_ByIdDebtPaymentHandler);
+ordersCustomersRouter.patch('/orders/:id/date', patchOrders_ByIdDateHandler);
+ordersCustomersRouter.patch('/orders/:id/admin-edit', patchOrders_ByIdAdminEditHandler);
 ordersCustomersRouter.delete('/orders/:id', deleteOrders_ByIdHandler);

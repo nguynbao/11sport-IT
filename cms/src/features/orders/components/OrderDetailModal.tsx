@@ -1,6 +1,6 @@
 "use client";
 
-import { Printer, RotateCcw } from "lucide-react";
+import { History, Pencil, Printer, RotateCcw } from "lucide-react";
 import type { Order, ReturnReceipt } from "@/shared/types";
 import { ResponsiveModal } from "@/shared/ui/ResponsiveModal";
 import { formatDateTime, formatPhone, formatVND } from "@/shared/utils/format";
@@ -9,9 +9,11 @@ interface Props {
   order: Order | null;
   relatedReturns: ReturnReceipt[];
   canReturn?: boolean;
+  canManageBills?: boolean;
   onClose: () => void;
   onOpenInvoice: (order: Order) => void;
   onOpenReturn?: (order: Order) => void;
+  onOpenEditBill?: (order: Order) => void;
   onSelectReturn: (r: ReturnReceipt) => void;
 }
 
@@ -19,9 +21,11 @@ export default function OrderDetailModal({
   order,
   relatedReturns,
   canReturn,
+  canManageBills,
   onClose,
   onOpenInvoice,
   onOpenReturn,
+  onOpenEditBill,
   onSelectReturn,
 }: Props) {
   if (!order) return null;
@@ -40,7 +44,20 @@ export default function OrderDetailModal({
       subtitle={`${formatDateTime(ord.createdAt)} • ${ord.status}`}
       maxWidthClass="max-w-2xl"
       footer={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageBills && onOpenEditBill && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenEditBill(ord);
+              }}
+              className="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Pencil className="w-4 h-4" />
+              Sửa Bill
+            </button>
+          )}
           {canReturn && isReturnableStatus && onOpenReturn && (
             <button
               type="button"
@@ -217,6 +234,58 @@ export default function OrderDetailModal({
                         : "0 ₫"}
                   </span>
                 </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Nhật ký điều chỉnh / dời ngày hóa đơn */}
+        {(ord.editLogs?.length || 0) > 0 && (
+          <div className="space-y-2">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
+              <History className="w-3.5 h-3.5" />
+              Lịch sử điều chỉnh / Dời ngày ({ord.editLogs!.length})
+            </h4>
+            <div className="space-y-2">
+              {[...ord.editLogs!].reverse().map((log, idx) => (
+                <div
+                  key={log._id || idx}
+                  className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 text-xs space-y-1"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 font-bold text-[10px]">
+                        {log.action === "MOVE_DATE"
+                          ? "Dời ngày Bill"
+                          : log.action === "CREATE_CUSTOM_DATE"
+                            ? "Tạo Bill chọn ngày"
+                            : "Chỉnh sửa Bill"}
+                      </span>
+                      <span className="font-bold text-slate-800">
+                        {log.byName || "Quản trị viên"}
+                      </span>
+                      {log.byRole && (
+                        <span className="text-[10px] font-mono text-slate-500">
+                          ({log.byRole})
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-mono text-slate-500">
+                      {formatDateTime(log.at)}
+                    </span>
+                  </div>
+                  <div className="text-slate-800">
+                    <span className="font-bold text-slate-600">Lý do: </span>
+                    {log.reason}
+                  </div>
+                  {(log.changes?.length || 0) > 0 && (
+                    <ul className="list-disc list-inside text-[11px] text-slate-600 space-y-0.5 pt-0.5">
+                      {log.changes.map((ch, cIdx) => (
+                        <li key={cIdx}>{ch}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               ))}
             </div>
           </div>

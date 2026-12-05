@@ -56,6 +56,8 @@
   "PATCH /consignment-rackets/:id",
   "PATCH /consignment-rackets/:id/status",
   "PATCH /leave-requests/:id",
+  "PATCH /orders/:id/admin-edit",
+  "PATCH /orders/:id/date",
   "PATCH /products/:id",
   "PATCH /products/:id/variants",
   "PATCH /promotions/:id",
