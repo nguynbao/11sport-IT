@@ -77,6 +77,29 @@ export function computeUnitPriceFromLineTotal(
   return Math.max(0, Math.round(safeTotal / safeQty));
 }
 
+export async function fetchAllPagedItems<T>(
+  fetchPage: (page: number, pageSize: number) => Promise<{
+    data: T[];
+    meta?: Record<string, any>;
+  }>,
+  pageSize = 200,
+  maxPages = 50
+): Promise<T[]> {
+  const all: T[] = [];
+  let page = 1;
+  while (page <= maxPages) {
+    const res = await fetchPage(page, pageSize);
+    const batch = Array.isArray(res.data) ? res.data : [];
+    all.push(...batch);
+    const pg = res.meta?.pagination;
+    if (!pg || !pg.hasNext || batch.length === 0) {
+      break;
+    }
+    page += 1;
+  }
+  return all;
+}
+
 export function computeBillPricingSummary(params: {
   lines: BillLineDraft[];
   billDiscountType: "NONE" | "PERCENT" | "AMOUNT";

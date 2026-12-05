@@ -12,6 +12,7 @@ import { cleanPhoneDigits, formatVariantLabel } from "@/shared/utils/format";
 import {
   type BillLineDraft,
   computeBillPricingSummary,
+  fetchAllPagedItems,
   inferShiftFromTime,
   makeVariantKey,
   resolveVariantUnitPrice,
@@ -104,16 +105,21 @@ export function useBillEditor({
     let cancelled = false;
     setLoadingCatalog(true);
     Promise.all([
-      apiRequest<Product[]>(`${API_ENDPOINTS.PRODUCTS.BASE}?pageSize=500`),
-      apiRequest<StaffUser[]>(`${API_ENDPOINTS.STAFF.BASE}?pageSize=200`),
+      fetchAllPagedItems<Product>((page, pageSize) =>
+        apiRequest<Product[]>(
+          `${API_ENDPOINTS.PRODUCTS.BASE}?page=${page}&pageSize=${pageSize}`
+        )
+      ),
+      fetchAllPagedItems<StaffUser>((page, pageSize) =>
+        apiRequest<StaffUser[]>(
+          `${API_ENDPOINTS.STAFF.BASE}?page=${page}&pageSize=${pageSize}`
+        )
+      ),
     ])
-      .then(([prodRes, staffRes]) => {
+      .then(([allProds, allStaff]) => {
         if (cancelled) return;
-        setProducts(Array.isArray(prodRes.data) ? prodRes.data : []);
-        const activeStaff = (Array.isArray(staffRes.data) ? staffRes.data : []).filter(
-          (s) => s.status !== "LOCKED"
-        );
-        setStaffList(activeStaff);
+        setProducts(allProds);
+        setStaffList(allStaff.filter((s) => s.status !== "LOCKED"));
       })
       .catch(() => {
         // ignore catalog load failure; handled on submit if needed

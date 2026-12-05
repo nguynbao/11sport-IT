@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeBillPricingSummary,
   computeUnitPriceFromLineTotal,
+  fetchAllPagedItems,
   inferShiftFromTime,
 } from "@/features/orders/hooks/billEditorPricing";
 
@@ -67,5 +68,36 @@ describe("features/orders/hooks/billEditorPricing", () => {
     expect(summary.billDiscountAmount).toBe(100000);
     expect(summary.cardFee).toBe(34000);
     expect(summary.totalAmount).toBe(1734000);
+  });
+
+  it("fetches all product pages beyond the 200-item API pageSize cap", async () => {
+    const pages: Record<number, number[]> = {
+      1: Array.from({ length: 200 }, (_, i) => i + 1),
+      2: Array.from({ length: 200 }, (_, i) => i + 201),
+      3: Array.from({ length: 55 }, (_, i) => i + 401),
+    };
+    const requestedPages: number[] = [];
+
+    const all = await fetchAllPagedItems<number>(async (page, pageSize) => {
+      requestedPages.push(page);
+      return {
+        data: pages[page] || [],
+        meta: {
+          pagination: {
+            page,
+            pageSize,
+            total: 455,
+            totalPages: 3,
+            hasNext: page < 3,
+            hasPrev: page > 1,
+          },
+        },
+      };
+    }, 200);
+
+    expect(requestedPages).toEqual([1, 2, 3]);
+    expect(all).toHaveLength(455);
+    expect(all[0]).toBe(1);
+    expect(all[454]).toBe(455);
   });
 });

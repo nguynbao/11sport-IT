@@ -594,4 +594,86 @@ describe('CMS Quản lý Bill nâng cao: Dời ngày, Thêm Bill theo ngày ch�
     expect(s03.cogs).toBe(650000); // Giá vốn Vợt (600k) + Quấn cán tặng (50k)
     expect(s03.grossProfit).toBe(150000); // 900.000 - 100.000 - 650.000 = 150.000
   });
+
+  it('TC-BILL-10 (PR Review): Đồng bộ Customer.lastOrderAt khi dời ngày lùi/tiến và ghi chi tiết đổi chiết khấu dù tổng tiền không đổi', async () => {
+    // Tạo khách hàng mới với 1 đơn ngày 2026-11-25 có giảm giá dòng 10% (100.000 - 10.000 = 90.000)
+    const createRes = await request(app)
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        orderDate: '2026-11-25',
+        orderTime: '14:00',
+        shiftCode: 'SHIFT_1',
+        reason: 'Tạo đơn kiểm thử PR review',
+        customerName: 'Khách Kiểm Toán Chiết Khấu',
+        customerPhone: '0966555444',
+        paymentMethod: 'CASH',
+        items: [
+          {
+            productId: prodBId,
+            quantity: 1,
+            discountType: 'PERCENT',
+            discountValue: 10,
+          },
+        ],
+      });
+    expect(createRes.status).toBe(201);
+    const ordId = createRes.body.data._id;
+    expect(createRes.body.data.totalAmount).toBe(90000);
+
+    let cust = await customerRepo.findOne({ phone: '0966555444' });
+    expect(new Date(cust!.lastOrderAt!).toISOString().slice(0, 10)).toBe('2026-11-25');
+
+    // 1. Dời ngày LÙI về 2026-10-05 qua PATCH /orders/:id/date -> Customer.lastOrderAt phải lùi về 2026-10-05
+    const moveBackRes = await request(app)
+      .patch(`/api/v1/orders/${ordId}/date`)
+      .set('Authorization', `Bearer ${accountantToken}`)
+      .send({
+        orderDate: '2026-10-05',
+        orderTime: '10:00',
+        shiftCode: 'SHIFT_1',
+        reason: 'Dời lùi ngày để kiểm tra đồng bộ lastOrderAt',
+      });
+    expect(moveBackRes.status).toBe(200);
+    cust = await customerRepo.findOne({ phone: '0966555444' });
+    expect(cust?.lastOrderAt).toBeTruthy();
+    expect(new Date(cust!.lastOrderAt!).getFullYear()).toBe(2026);
+    expect(new Date(cust!.lastOrderAt!).getMonth()).toBe(9); // Tháng 10 (0-indexed = 9)
+    expect(new Date(cust!.lastOrderAt!).getDate()).toBe(5);
+
+    // 2. Đổi chiết khấu dòng 10% -> 0%, bù bằng chiết khấu Bill 10% (tổng tiền vẫn giữ nguyên 90.000 VND!) + dời sang 2026-12-08
+    const swapDiscRes = await request(app)
+      .patch(`/api/v1/orders/${ordId}/admin-edit`)
+      .set('Authorization', `Bearer ${accountantToken}`)
+      .send({
+        orderDate: '2026-12-08',
+        orderTime: '15:30',
+        shiftCode: 'SHIFT_1',
+        billDiscountType: 'PERCENT',
+        billDiscountValue: 10,
+        items: [
+          {
+            productId: prodBId,
+            quantity: 1,
+            discountType: 'NONE',
+            discountValue: 0,
+          },
+        ],
+        reason: 'Chuyển giảm giá từ dòng SP sang giảm tổng Bill',
+      });
+    expect(swapDiscRes.status).toBe(200);
+    expect(swapDiscRes.body.data.totalAmount).toBe(90000); // Tổng tiền không đổi
+
+    const lastLog =
+      swapDiscRes.body.data.editLogs[swapDiscRes.body.data.editLogs.length - 1];
+    const joinedChanges = (lastLog.changes || []).join(' | ');
+    expect(joinedChanges).toContain('Sản phẩm:');
+    expect(joinedChanges).toContain('Giảm giá dòng:');
+    expect(joinedChanges).toContain('Giảm giá Bill:');
+
+    // Và Customer.lastOrderAt phải tiến lên 2026-12-08
+    cust = await customerRepo.findOne({ phone: '0966555444' });
+    expect(new Date(cust!.lastOrderAt!).getMonth()).toBe(11); // Tháng 12
+    expect(new Date(cust!.lastOrderAt!).getDate()).toBe(8);
+  });
 });

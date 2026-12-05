@@ -11,6 +11,7 @@ import { ApiError } from '../../shared/errors';
 import { ServiceContext } from '../../shared/http';
 import { ok, ServiceResult } from '../../shared/result';
 import { buildVariantKey } from '../../shared/productCode';
+import { normalizePhoneDigits } from '../../shared/search';
 import { deepCloneSnapshot, withOrderLock } from '../../shared/orderLock';
 import {
   applyFloorDelta,
@@ -38,22 +39,101 @@ function summarizeItemsShort(items: IOrderItem[] = []): string {
   if (!items.length) return '(Trống)';
   return items
     .map((it) => {
-      const giftTag = it.isGift || it.discountType === 'GIFT' ? ' [Tặng]' : '';
-      return `${it.productCode || it.productName} ×${it.quantity}${giftTag}`;
+      const codeOrName = it.productCode || it.productName;
+      const isGift = Boolean(it.isGift) || it.discountType === 'GIFT';
+      if (isGift) {
+        const orig = Math.max(0, Math.round(Number(it.originalUnitPrice ?? 0)));
+        return `${codeOrName} ×${it.quantity} [Tặng${orig > 0 ? ` - gốc ${formatVndPlain(orig)}` : ''}]`;
+      }
+      const unitPrice = Math.max(0, Math.round(Number(it.unitPrice ?? 0)));
+      const origPrice = Math.max(0, Math.round(Number(it.originalUnitPrice ?? unitPrice)));
+      const dType = String(it.discountType || 'NONE').toUpperCase();
+      const dVal = Number(it.discountValue || 0);
+      let discDetail = '';
+      if (dType === 'PERCENT' && dVal > 0) {
+        discDetail = ` (gốc ${formatVndPlain(origPrice)}, giảm ${dVal}%)`;
+      } else if (dType === 'AMOUNT' && dVal > 0) {
+        discDetail = ` (gốc ${formatVndPlain(origPrice)}, giảm ${formatVndPlain(dVal)}/SP)`;
+      } else if (origPrice !== unitPrice) {
+        discDetail = ` (gốc ${formatVndPlain(origPrice)})`;
+      }
+      return `${codeOrName} ×${it.quantity} @${formatVndPlain(unitPrice)}${discDetail}`;
     })
     .join(', ');
 }
 
-function buildItemsSignature(items: any[] = []): string {
+function formatBillDiscountSummary(
+  discountType?: string,
+  discountValue?: number,
+  discountAmount?: number
+): string {
+  const dType = String(discountType || 'NONE').toUpperCase();
+  const dVal = Math.max(0, Number(discountValue || 0));
+  const dAmt = Math.max(0, Math.round(Number(discountAmount || 0)));
+  if (dType === 'PERCENT' && dVal > 0) {
+    return `${dVal}% (-${formatVndPlain(dAmt)})`;
+  }
+  if (dType === 'AMOUNT' && dAmt > 0) {
+    return `-${formatVndPlain(dAmt)}`;
+  }
+  return 'Không giảm (0 VND)';
+}
+
+async function syncCustomerLastOrderAt(
+  customerId?: string,
+  customerPhone?: string
+): Promise<void> {
+  const cleanId = String(customerId || '').trim();
+  const cleanPhone = String(customerPhone || '').replace(/\s+/g, '').trim();
+  const normPhone = normalizePhoneDigits(cleanPhone);
+
+  const cust =
+    (cleanId && (await customerRepo.findById(cleanId))) ||
+    (cleanPhone ? await customerRepo.findOne({ phone: cleanPhone }) : null);
+  if (!cust) return;
+
+  const custIdStr = String(cust._id);
+  const custNormPhone = normalizePhoneDigits(cust.phone || cleanPhone);
+
+  const allPaidOrders = await orderRepo.find({ status: { $ne: 'DRAFT' } });
+  let latestMs = -Infinity;
+  let latestDate: Date | null = null;
+
+  for (const o of allPaidOrders) {
+    const matchById = Boolean(o.customerId && String(o.customerId) === custIdStr);
+    const matchByPhone = Boolean(
+      (cleanPhone && o.customerPhone === cleanPhone) ||
+        (cust.phone && o.customerPhone === cust.phone) ||
+        (custNormPhone && normalizePhoneDigits(o.customerPhone || '') === custNormPhone)
+    );
+    if (!matchById && !matchByPhone) continue;
+
+    const dt = o.createdAt ? new Date(o.createdAt) : null;
+    if (dt && !isNaN(dt.getTime()) && dt.getTime() > latestMs) {
+      latestMs = dt.getTime();
+      latestDate = dt;
+    }
+  }
+
+  await customerRepo.updateById(cust._id, {
+    lastOrderAt: latestDate as any,
+  });
+}
+
+function buildItemsSignature(items: any[] = [], fallbackExisting: IOrderItem[] = []): string {
   return items
-    .map((it) => {
+    .map((it, idx) => {
       const pid = String(it.productId || '').trim();
       const vKey = buildVariantKey(String(it.color || '').trim(), String(it.size || '').trim());
       const qty = Math.round(Number(it.quantity) || 0);
       const isGift = Boolean(it.isGift) || String(it.discountType || '').toUpperCase() === 'GIFT';
       const discType = isGift ? 'GIFT' : String(it.discountType || 'NONE').toUpperCase();
       const discVal = isGift ? 100 : Number(it.discountValue || 0);
-      return `${pid}:${vKey}:${qty}:${discType}:${discVal}`;
+      const fbPrice = fallbackExisting[idx]?.originalUnitPrice ?? fallbackExisting[idx]?.unitPrice ?? 0;
+      const origPrice = isGift
+        ? 0
+        : Math.round(Number(it.originalUnitPrice ?? it.unitPrice ?? fbPrice) || 0);
+      return `${pid}:${vKey}:${qty}:${origPrice}:${discType}:${discVal}`;
     })
     .sort()
     .join('|');
@@ -155,6 +235,10 @@ export async function moveOrderDate(
       editLogs: nextLogs,
     });
 
+    if (existingOrder.status !== 'DRAFT') {
+      await syncCustomerLastOrderAt(existingOrder.customerId, existingOrder.customerPhone);
+    }
+
     return {
       updatedOrder,
       previousDate: prevEff.shiftDate,
@@ -254,9 +338,11 @@ export async function adminEditOrder(
 
     // Nhánh 1: Đơn đã phát sinh Đổi/Trả hoặc thu nợ -> Khóa tài chính (BR-04)
     if (financialLocked) {
+      const existingItems = existingOrder.items || [];
       const attemptedItemsChange =
         body?.items !== undefined &&
-        buildItemsSignature(body.items) !== buildItemsSignature(existingOrder.items || []);
+        buildItemsSignature(body.items, existingItems) !==
+          buildItemsSignature(existingItems, existingItems);
       const attemptedBillDiscTypeChange =
         body?.billDiscountType !== undefined &&
         String(body.billDiscountType || 'NONE').toUpperCase() !==
@@ -409,6 +495,11 @@ export async function adminEditOrder(
         shiftCode: resolvedTime.shiftCode,
         editLogs: nextLogs,
       });
+
+      if (cleanPhone !== oldPhone) {
+        await syncCustomerLastOrderAt(existingOrder.customerId, oldPhone);
+      }
+      await syncCustomerLastOrderAt(nextCustomerId, cleanPhone);
 
       return { updatedOrder, isFinancialLocked: true };
     }
@@ -816,6 +907,32 @@ export async function adminEditOrder(
     if (oldItemsText !== newItemsText) {
       changes.push(`Sản phẩm: ${oldItemsText} → ${newItemsText}`);
     }
+    if (Number(existingOrder.itemDiscountTotal || 0) !== prepared.itemDiscountTotal) {
+      changes.push(
+        `Giảm giá dòng: ${formatVndPlain(existingOrder.itemDiscountTotal || 0)} → ${formatVndPlain(prepared.itemDiscountTotal)}`
+      );
+    }
+    const oldBillDiscSummary = formatBillDiscountSummary(
+      existingOrder.billDiscountType,
+      existingOrder.billDiscountValue,
+      existingOrder.billDiscountAmount
+    );
+    const newBillDiscSummary = formatBillDiscountSummary(
+      prepared.cleanBillDiscType,
+      prepared.cleanBillDiscValue,
+      prepared.billDiscountAmount
+    );
+    if (oldBillDiscSummary !== newBillDiscSummary) {
+      changes.push(`Giảm giá Bill: ${oldBillDiscSummary} → ${newBillDiscSummary}`);
+    }
+    if (
+      Number(existingOrder.cardFee || 0) !== prepared.cardFee ||
+      Number(existingOrder.cardFeePercent || 0) !== prepared.cardFeePercent
+    ) {
+      changes.push(
+        `Phí thẻ: ${formatVndPlain(existingOrder.cardFee || 0)} (${Number(existingOrder.cardFeePercent || 0)}%) → ${formatVndPlain(prepared.cardFee)} (${prepared.cardFeePercent}%)`
+      );
+    }
     if (Number(existingOrder.totalAmount || 0) !== prepared.totalAmount) {
       changes.push(
         `Tổng thanh toán: ${formatVndPlain(existingOrder.totalAmount || 0)} → ${formatVndPlain(prepared.totalAmount)}`
@@ -893,6 +1010,14 @@ export async function adminEditOrder(
       shiftCode: resolvedTime.shiftCode,
       editLogs: nextLogs,
     });
+
+    if (!nextIsDraft) {
+      const oldPhoneClean = String(existingOrder.customerPhone || '').replace(/\s+/g, '').trim();
+      if (wasPaid && oldPhoneClean && oldPhoneClean !== prepared.cleanPhone) {
+        await syncCustomerLastOrderAt(existingOrder.customerId, oldPhoneClean);
+      }
+      await syncCustomerLastOrderAt(nextCustomerId, prepared.cleanPhone);
+    }
 
     return { updatedOrder, isFinancialLocked: false };
   });
