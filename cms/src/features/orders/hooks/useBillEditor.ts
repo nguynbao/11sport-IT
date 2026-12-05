@@ -8,14 +8,20 @@ import type {
 } from "@/shared/types";
 import { apiRequest, getStoredUser } from "@/shared/api/client";
 import { API_ENDPOINTS } from "@/shared/api/endpoints";
-import { cleanPhoneDigits, formatVariantLabel } from "@/shared/utils/format";
+import { cleanPhoneDigits, formatVND, formatVariantLabel } from "@/shared/utils/format";
 import {
   type BillLineDraft,
+  type SplitMethodKey,
+  type SplitPaymentAmounts,
   computeBillPricingSummary,
+  createEmptySplitAmounts,
+  extractInitialSplitAmounts,
   fetchAllPagedItems,
+  formatSplitDetailText,
   inferShiftFromTime,
   makeVariantKey,
   resolveVariantUnitPrice,
+  serializeSplitPayments,
   toInputDateStr,
   toInputTimeStr,
 } from "./billEditorPricing";
@@ -74,9 +80,11 @@ export function useBillEditor({
 
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANKING" | "CARD" | "OTHER">("CASH");
   const [paymentMethodDetail, setPaymentMethodDetail] = useState("");
+  const [splitAmounts, setSplitAmounts] = useState<SplitPaymentAmounts>(
+    createEmptySplitAmounts
+  );
   const [hasCardFee, setHasCardFee] = useState(true);
   const [cardFeePercent, setCardFeePercent] = useState(1.8);
-  const [debtAmount, setDebtAmount] = useState(0);
   const [debtDueDate, setDebtDueDate] = useState("");
 
   const [note, setNote] = useState("Giá đã bao gồm thuế");
@@ -201,6 +209,7 @@ export function useBillEditor({
 
       setPaymentMethod(order.paymentMethod || "CASH");
       setPaymentMethodDetail(order.paymentMethodDetail || "");
+      setSplitAmounts(extractInitialSplitAmounts(order));
       setHasCardFee(Boolean(order.hasCardFee));
       setCardFeePercent(
         Number(order.cardFeePercent) > 0
@@ -209,7 +218,6 @@ export function useBillEditor({
             ? 1.8
             : 0
       );
-      setDebtAmount(Math.max(0, Number(order.debtAmount) || 0));
       setDebtDueDate(order.debtDueDate ? toInputDateStr(order.debtDueDate) : "");
       setNote(order.note || "Giá đã bao gồm thuế");
       setReason("");
@@ -229,9 +237,9 @@ export function useBillEditor({
       setBillDiscountValue(0);
       setPaymentMethod("CASH");
       setPaymentMethodDetail("");
+      setSplitAmounts(createEmptySplitAmounts());
       setHasCardFee(true);
       setCardFeePercent(1.8);
-      setDebtAmount(0);
       setDebtDueDate("");
       setNote("Giá đã bao gồm thuế");
       setReason("");
@@ -358,7 +366,8 @@ export function useBillEditor({
         paymentMethod,
         hasCardFee,
         cardFeePercent,
-        debtAmount,
+        debtAmount: splitAmounts.DEBT,
+        splitAmounts,
       }),
     [
       lines,
@@ -367,9 +376,47 @@ export function useBillEditor({
       paymentMethod,
       hasCardFee,
       cardFeePercent,
-      debtAmount,
+      splitAmounts,
     ]
   );
+
+  const handlePaymentMethodChange = (
+    nextMethod: "CASH" | "BANKING" | "CARD" | "OTHER"
+  ) => {
+    setPaymentMethod(nextMethod);
+    if (nextMethod === "OTHER") {
+      setSplitAmounts((prev) => {
+        const curSum = prev.CASH + prev.BANKING + prev.CARD + prev.DEBT;
+        if (curSum > 0) return prev;
+        return {
+          CASH: Math.max(0, pricingSummary.totalAmount),
+          BANKING: 0,
+          CARD: 0,
+          DEBT: 0,
+        };
+      });
+    }
+  };
+
+  const setSplitMethodAmount = (method: SplitMethodKey, amount: number) => {
+    const cleanAmt = Math.max(0, Math.round(Number(amount) || 0));
+    setSplitAmounts((prev) => ({
+      ...prev,
+      [method]: cleanAmt,
+    }));
+  };
+
+  const fillRemainingSplit = (method: SplitMethodKey) => {
+    setSplitAmounts((prev) => {
+      const otherSum = (["CASH", "BANKING", "CARD", "DEBT"] as SplitMethodKey[])
+        .filter((k) => k !== method)
+        .reduce((sum, k) => sum + Math.max(0, Math.round(Number(prev[k]) || 0)), 0);
+      return {
+        ...prev,
+        [method]: Math.max(0, pricingSummary.totalAmount - otherSum),
+      };
+    });
+  };
 
   const handleTimeChange = (nextTime: string) => {
     setOrderTime(nextTime);
@@ -429,8 +476,34 @@ export function useBillEditor({
       return;
     }
 
+    const effectiveSaveStatus =
+      mode === "create" || order?.status === "DRAFT" ? orderStatus : "PAID";
+    if (
+      !isFinancialLocked &&
+      paymentMethod === "OTHER" &&
+      effectiveSaveStatus === "PAID" &&
+      pricingSummary.totalAmount > 0 &&
+      pricingSummary.splitDiff !== 0
+    ) {
+      setErrorMsg(
+        `Tổng phân bổ thanh toán hỗn hợp (${formatVND(
+          pricingSummary.splitTotal
+        )}) chưa khớp với Tổng thanh toán (${formatVND(
+          pricingSummary.totalAmount
+        )}). Vui lòng điều chỉnh hoặc bấm "Bù lệch".`
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
+      const serializedSplits =
+        paymentMethod === "OTHER" ? serializeSplitPayments(splitAmounts) : [];
+      const resolvedPaymentDetail =
+        paymentMethod === "OTHER"
+          ? paymentMethodDetail.trim() || formatSplitDetailText(serializedSplits)
+          : "";
+
       const itemsPayload = lines.map((l) => ({
         productId: l.productId,
         color: l.color,
@@ -458,7 +531,8 @@ export function useBillEditor({
             billDiscountType,
             billDiscountValue,
             paymentMethod,
-            paymentMethodDetail: paymentMethod === "OTHER" ? paymentMethodDetail : "",
+            paymentMethodDetail: resolvedPaymentDetail,
+            splitPayments: serializedSplits,
             hasCardFee: paymentMethod === "CARD" ? hasCardFee : false,
             cardFeePercent:
               paymentMethod === "CARD" && hasCardFee ? Number(cardFeePercent) || 0 : 0,
@@ -490,7 +564,8 @@ export function useBillEditor({
           payload.billDiscountType = billDiscountType;
           payload.billDiscountValue = billDiscountValue;
           payload.paymentMethod = paymentMethod;
-          payload.paymentMethodDetail = paymentMethod === "OTHER" ? paymentMethodDetail : "";
+          payload.paymentMethodDetail = resolvedPaymentDetail;
+          payload.splitPayments = serializedSplits;
           payload.hasCardFee = paymentMethod === "CARD" ? hasCardFee : false;
           payload.cardFeePercent =
             paymentMethod === "CARD" && hasCardFee ? Number(cardFeePercent) || 0 : 0;
@@ -548,15 +623,16 @@ export function useBillEditor({
     billDiscountValue,
     setBillDiscountValue,
     paymentMethod,
-    setPaymentMethod,
+    handlePaymentMethodChange,
     paymentMethodDetail,
     setPaymentMethodDetail,
+    splitAmounts,
+    setSplitMethodAmount,
+    fillRemainingSplit,
     hasCardFee,
     setHasCardFee,
     cardFeePercent,
     setCardFeePercent,
-    debtAmount,
-    setDebtAmount,
     debtDueDate,
     setDebtDueDate,
     note,

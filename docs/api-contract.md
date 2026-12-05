@@ -1540,12 +1540,17 @@ Dành cho `CEO`, `ADMIN`, `ACCOUNTANT` trên CMS để xử lý các trường h
    - Tính chênh lệch số lượng từng `(productId, color, size)` giữa đơn cũ và đơn mới:
      - Phần giảm (`delta < 0`): hoàn tồn vào `FLOOR_1`, ghi `StockMovement` (`ADJUSTMENT`, `+abs(delta)`).
      - Phần tăng (`delta > 0`): kiểm tra tồn `FLOOR_1` chỉ trên phần tăng thêm (hỗ trợ tự tách bộ nếu cần), trừ tồn `FLOOR_1`, ghi `StockMovement` (`SALE`, `-delta`).
-   - Đồng bộ lại `totalOrders` & `totalSpent` trên `Customer` (kể cả khi đổi SĐT sang khách khác).
-   - Ghi chi tiết trước/sau vào `order.editLogs[]`.
+   - **Bảo toàn & kiểm tra phân bổ thanh toán hỗn hợp (`paymentMethod === "OTHER"`, `splitPayments`)**:
+     - Nếu client không truyền `splitPayments` khi sửa đơn `OTHER`, server giữ nguyên `existingOrder.splitPayments` (không xóa về `[]`). Nếu tổng tiền thực thu (`paidAmount`) hoặc `debtAmount` thay đổi khiến phân bổ cũ không còn khớp, trả lỗi `400 SPLIT_PAYMENT_MISMATCH` yêu cầu gửi kèm `splitPayments` mới.
+     - Trên đơn `PAID` dùng `OTHER`, không cho phép xóa trắng `splitPayments` đã có khi `paidAmount > 0` (`400 SPLIT_PAYMENT_REQUIRED`), và bắt buộc tổng các khoản `CASH + BANKING + CARD` trong `splitPayments` bằng `paidAmount` (và khoản `DEBT` bằng `debtAmount`) để đối soát ca (`computeShiftOrdersSummary`) không ghi nhận nhầm sang tiền mặt.
+   - Đồng bộ lại `totalOrders`, `totalSpent` & `lastOrderAt` trên `Customer` (kể cả khi đổi SĐT sang khách khác hoặc dời ngày).
+   - Ghi chi tiết trước/sau vào `order.editLogs[]` (bao gồm cả thay đổi chiết khấu dòng, chiết khấu bill, phí thẻ và phân bổ thanh toán hỗn hợp).
 
 **Mã lỗi mới / sử dụng:**
 - `400 INVALID_ORDER_DATE` — Ngày/giờ hóa đơn sai định dạng hoặc không tồn tại trên lịch.
 - `400 EDIT_REASON_REQUIRED` — Thiếu lý do dời ngày / chỉnh sửa / tạo bù hóa đơn (tối thiểu 3 ký tự).
 - `400 ORDER_LOCKED_BY_RETURN_OR_DEBT` — Đơn đã phát sinh Đổi/Trả hoặc thu nợ, không được sửa sản phẩm/số tiền.
+- `400 SPLIT_PAYMENT_REQUIRED` — Xóa mất phân bổ thanh toán hỗn hợp trên đơn `PAID` (`OTHER`) đang có thực thu.
+- `400 SPLIT_PAYMENT_MISMATCH` — Tổng phân bổ thanh toán hỗn hợp (`splitPayments`) không khớp `paidAmount` / `debtAmount` của hóa đơn.
 - `404 STAFF_NOT_FOUND` — `soldByStaffId` không tồn tại.
 - `403 FORBIDDEN` — Vai trò không có quyền quản trị hóa đơn.

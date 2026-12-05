@@ -3,7 +3,12 @@
 import React from "react";
 import type { Order, OrderShiftCode, StaffUser } from "@/shared/types";
 import { formatNumberDots, formatVND, parseNumberDots } from "@/shared/utils/format";
-import type { BillPricingSummary } from "../hooks/billEditorPricing";
+import {
+  SPLIT_PAYMENT_FIELDS,
+  type BillPricingSummary,
+  type SplitMethodKey,
+  type SplitPaymentAmounts,
+} from "../hooks/billEditorPricing";
 
 interface BillEditorMetaSectionProps {
   mode: "create" | "edit";
@@ -30,15 +35,16 @@ interface BillEditorMetaSectionProps {
   billDiscountValue: number;
   setBillDiscountValue: (v: number) => void;
   paymentMethod: "CASH" | "BANKING" | "CARD" | "OTHER";
-  setPaymentMethod: (v: "CASH" | "BANKING" | "CARD" | "OTHER") => void;
+  onPaymentMethodChange: (v: "CASH" | "BANKING" | "CARD" | "OTHER") => void;
   paymentMethodDetail: string;
   setPaymentMethodDetail: (v: string) => void;
+  splitAmounts: SplitPaymentAmounts;
+  setSplitMethodAmount: (method: SplitMethodKey, amount: number) => void;
+  fillRemainingSplit: (method: SplitMethodKey) => void;
   hasCardFee: boolean;
   setHasCardFee: (v: boolean) => void;
   cardFeePercent: number;
   setCardFeePercent: (v: number) => void;
-  debtAmount: number;
-  setDebtAmount: (v: number) => void;
   debtDueDate: string;
   setDebtDueDate: (v: string) => void;
   pricingSummary: BillPricingSummary;
@@ -74,15 +80,16 @@ export function BillEditorMetaSection({
   billDiscountValue,
   setBillDiscountValue,
   paymentMethod,
-  setPaymentMethod,
+  onPaymentMethodChange,
   paymentMethodDetail,
   setPaymentMethodDetail,
+  splitAmounts,
+  setSplitMethodAmount,
+  fillRemainingSplit,
   hasCardFee,
   setHasCardFee,
   cardFeePercent,
   setCardFeePercent,
-  debtAmount,
-  setDebtAmount,
   debtDueDate,
   setDebtDueDate,
   pricingSummary,
@@ -279,7 +286,9 @@ export function BillEditorMetaSection({
             disabled={isFinancialLocked}
             value={paymentMethod}
             onChange={(e) =>
-              setPaymentMethod(e.target.value as "CASH" | "BANKING" | "CARD" | "OTHER")
+              onPaymentMethodChange(
+                e.target.value as "CASH" | "BANKING" | "CARD" | "OTHER"
+              )
             }
             className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
           >
@@ -316,33 +325,72 @@ export function BillEditorMetaSection({
         )}
 
         {paymentMethod === "OTHER" && (
-          <div className="space-y-2 bg-amber-50/60 border border-amber-200 rounded-lg p-2.5">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Chi tiết hình thức thanh toán
-              </label>
-              <input
-                type="text"
-                disabled={isFinancialLocked}
-                value={paymentMethodDetail}
-                onChange={(e) => setPaymentMethodDetail(e.target.value)}
-                placeholder="VD: CK 500k + Công nợ phần còn lại..."
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
-              />
+          <div className="space-y-2.5 bg-amber-50/60 border border-amber-200 rounded-lg p-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-extrabold text-slate-800">
+                Phân bổ thanh toán hỗn hợp / Công nợ *
+              </span>
+              {pricingSummary.totalAmount > 0 && (
+                <span
+                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded font-mono ${
+                    pricingSummary.splitDiff === 0
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-rose-100 text-rose-700"
+                  }`}
+                >
+                  {pricingSummary.splitDiff === 0
+                    ? `Khớp 100%: ${formatVND(pricingSummary.splitTotal)}`
+                    : pricingSummary.splitDiff > 0
+                      ? `Thiếu: ${formatVND(pricingSummary.splitDiff)}`
+                      : `Dư: +${formatVND(Math.abs(pricingSummary.splitDiff))}`}
+                </span>
+              )}
             </div>
+
             <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[11px] font-bold text-amber-900 mb-1">
-                  Số tiền công nợ (VND)
-                </label>
-                <input
-                  type="text"
-                  disabled={isFinancialLocked}
-                  value={formatNumberDots(debtAmount)}
-                  onChange={(e) => setDebtAmount(parseNumberDots(e.target.value))}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-right font-mono text-xs"
-                />
-              </div>
+              {SPLIT_PAYMENT_FIELDS.map((field) => {
+                const isDebtField = field.key === "DEBT";
+                const val = splitAmounts[field.key] || 0;
+                return (
+                  <div key={field.key}>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label
+                        className={`text-[11px] font-bold ${
+                          isDebtField ? "text-amber-900" : "text-slate-700"
+                        }`}
+                      >
+                        {field.label}
+                      </label>
+                      {!isFinancialLocked && pricingSummary.splitDiff !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => fillRemainingSplit(field.key)}
+                          className="text-[10px] font-extrabold text-teal-700 hover:underline cursor-pointer"
+                          title="Tự động điền phần tiền còn lệch vào kênh này"
+                        >
+                          Bù lệch
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      disabled={isFinancialLocked}
+                      value={val > 0 ? formatNumberDots(val) : ""}
+                      placeholder="0"
+                      onChange={(e) =>
+                        setSplitMethodAmount(field.key, parseNumberDots(e.target.value))
+                      }
+                      className={`w-full px-2.5 py-1.5 rounded-lg border bg-white text-right font-mono text-xs font-bold disabled:opacity-60 ${
+                        isDebtField ? "border-amber-300" : "border-slate-300"
+                      }`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {(splitAmounts.DEBT > 0 || Boolean(debtDueDate)) && (
               <div>
                 <label className="block text-[11px] font-bold text-amber-900 mb-1">
                   Hạn hẹn trả nợ
@@ -354,6 +402,20 @@ export function BillEditorMetaSection({
                   className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs"
                 />
               </div>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Ghi chú hình thức thanh toán (tùy chọn)
+              </label>
+              <input
+                type="text"
+                disabled={isFinancialLocked}
+                value={paymentMethodDetail}
+                onChange={(e) => setPaymentMethodDetail(e.target.value)}
+                placeholder="Bỏ trống để tự sinh theo các khoản tách ở trên..."
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+              />
             </div>
           </div>
         )}

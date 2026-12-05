@@ -79,6 +79,26 @@ function formatBillDiscountSummary(
   return 'Không giảm (0 VND)';
 }
 
+const SPLIT_LABELS: Record<string, string> = {
+  CASH: 'Tiền mặt',
+  BANKING: 'Chuyển khoản',
+  CARD: 'Quẹt thẻ',
+  DEBT: 'Công nợ',
+};
+
+function formatSplitSummary(splits: any[] = []): string {
+  const valid = (Array.isArray(splits) ? splits : []).filter((s) => Number(s?.amount || 0) > 0);
+  if (!valid.length) return '(Không tách)';
+  return valid
+    .map(
+      (s) =>
+        `${SPLIT_LABELS[String(s?.method || '').toUpperCase()] || s?.method}: ${formatVndPlain(
+          Number(s?.amount) || 0
+        )}`
+    )
+    .join(' + ');
+}
+
 async function syncCustomerLastOrderAt(
   customerId?: string,
   customerPhone?: string
@@ -583,12 +603,6 @@ export async function adminEditOrder(
       }
     }
 
-    const willMutatePricingOrItems =
-      body?.items !== undefined ||
-      body?.billDiscountType !== undefined ||
-      body?.billDiscountValue !== undefined ||
-      body?.debtAmount !== undefined;
-
     const mergedBody = {
       customerName: body?.customerName ?? existingOrder.customerName,
       customerPhone: body?.customerPhone ?? existingOrder.customerPhone,
@@ -602,13 +616,15 @@ export async function adminEditOrder(
           ? []
           : body?.splitPayments !== undefined
             ? body.splitPayments
-            : willMutatePricingOrItems
-              ? []
-              : existingOrder.splitPayments,
+            : existingOrder.splitPayments,
       debtAmount:
         body?.paymentMethod !== undefined && body.paymentMethod !== 'OTHER' && body?.debtAmount === undefined
           ? 0
-          : body?.debtAmount ?? existingOrder.debtAmount,
+          : body?.debtAmount !== undefined
+            ? body.debtAmount
+            : body?.splitPayments !== undefined
+              ? undefined
+              : existingOrder.debtAmount,
       debtDueDate: body?.debtDueDate ?? existingOrder.debtDueDate,
       hasCardFee: body?.hasCardFee ?? existingOrder.hasCardFee,
       cardFeePercent: body?.cardFeePercent ?? existingOrder.cardFeePercent,
@@ -649,6 +665,61 @@ export async function adminEditOrder(
         existingItemsForPricing: existingOrder.items,
         allowCustomUnitPrice: true,
       });
+
+      if (!nextIsDraft && prepared.method === 'OTHER') {
+        const existingNonZeroSplits = (
+          Array.isArray(existingOrder.splitPayments) ? existingOrder.splitPayments : []
+        ).filter((s: any) => Math.round(Number(s?.amount) || 0) > 0);
+        const hadExistingSplits =
+          existingOrder.paymentMethod === 'OTHER' && existingNonZeroSplits.length > 0;
+
+        const normalizedSplits = prepared.cleanSplitPayments.filter((s) => s.amount > 0);
+        if (
+          normalizedSplits.length > 0 &&
+          prepared.debtAmount > 0 &&
+          !normalizedSplits.some((s) => s.method === 'DEBT')
+        ) {
+          normalizedSplits.push({ method: 'DEBT', amount: prepared.debtAmount });
+        }
+        prepared.cleanSplitPayments = normalizedSplits;
+
+        if (hadExistingSplits && normalizedSplits.length === 0 && prepared.paidAmount > 0) {
+          throw new ApiError(
+            400,
+            'SPLIT_PAYMENT_REQUIRED',
+            'Hóa đơn thanh toán hỗn hợp cần giữ hoặc nhập lại phân bổ thanh toán (Tiền mặt / Chuyển khoản / Quẹt thẻ / Công nợ) trước khi lưu.'
+          );
+        }
+
+        if (normalizedSplits.length > 0) {
+          const nonDebtSplitSum = normalizedSplits
+            .filter((s) => s.method !== 'DEBT')
+            .reduce((sum, s) => sum + s.amount, 0);
+          const debtSplitSum = normalizedSplits
+            .filter((s) => s.method === 'DEBT')
+            .reduce((sum, s) => sum + s.amount, 0);
+
+          if (nonDebtSplitSum !== prepared.paidAmount || debtSplitSum !== prepared.debtAmount) {
+            throw new ApiError(
+              400,
+              'SPLIT_PAYMENT_MISMATCH',
+              `Tổng phân bổ thanh toán hỗn hợp (Thực thu: ${formatVndPlain(nonDebtSplitSum)}, Công nợ: ${formatVndPlain(debtSplitSum)}) không khớp với hóa đơn sau chỉnh sửa (Thực thu: ${formatVndPlain(prepared.paidAmount)}, Công nợ: ${formatVndPlain(prepared.debtAmount)}). Vui lòng nhập lại phân bổ thanh toán.`
+            );
+          }
+
+          const splitsChanged =
+            normalizeSplitSignature(existingOrder.splitPayments || []) !==
+            normalizeSplitSignature(normalizedSplits);
+          if (body?.paymentMethodDetail === undefined && (!prepared.cleanPaymentDetail || splitsChanged)) {
+            prepared.cleanPaymentDetail = normalizedSplits
+              .map(
+                (s) =>
+                  `${SPLIT_LABELS[s.method] || s.method}: ${Math.round(s.amount).toLocaleString('vi-VN')}`
+              )
+              .join(' + ');
+          }
+        }
+      }
 
       // Bổ sung snapshot cho bất kỳ sản phẩm phát sinh thêm từ autoUnpackPlans (nếu chưa có)
       for (const plan of prepared.autoUnpackPlans) {
@@ -940,6 +1011,14 @@ export async function adminEditOrder(
     }
     if (existingOrder.paymentMethod !== prepared.method) {
       changes.push(`PTTT: ${existingOrder.paymentMethod} → ${prepared.method}`);
+    }
+    if (
+      normalizeSplitSignature(existingOrder.splitPayments || []) !==
+      normalizeSplitSignature(prepared.cleanSplitPayments || [])
+    ) {
+      changes.push(
+        `Phân bổ TT: ${formatSplitSummary(existingOrder.splitPayments || [])} → ${formatSplitSummary(prepared.cleanSplitPayments || [])}`
+      );
     }
     if (Number(existingOrder.debtAmount || 0) !== prepared.debtAmount) {
       changes.push(

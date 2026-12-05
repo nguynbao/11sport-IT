@@ -554,6 +554,14 @@ export async function prepareOrderData(
     debtAmount <= 0 ? 'NONE' : paidAmount <= 0 ? 'UNPAID' : 'PARTIAL';
   const debtDueDate = debtAmount > 0 ? parseDueDateInput(rawBodyDebtDueDate) : null;
 
+  if (method === 'OTHER' && cleanSplitPayments.length > 0 && debtAmount > 0) {
+    const debtEntries = cleanSplitPayments.filter((s) => s.method === 'DEBT');
+    const debtFromEntries = debtEntries.reduce((sum, s) => sum + s.amount, 0);
+    if (debtEntries.length === 1 && debtFromEntries === 0) {
+      debtEntries[0].amount = debtAmount;
+    }
+  }
+
   return {
     cleanPhone,
     existingCustomer,

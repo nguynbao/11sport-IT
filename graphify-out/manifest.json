@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "docs/api-contract.md": {
-    "mtime": 1796476822.1458614,
-    "seen": 1796477388.1565068,
-    "ast_hash": "6c3bb7ddacc03dadec2292cae80faf21",
+    "mtime": 1796478811.2523966,
+    "seen": 1796479173.321058,
+    "ast_hash": "18067d4b9e4d14e5435775b1f2cf8171",
     "semantic_hash": ""
   },
   "docs/design/design-system.md": {
@@ -1272,9 +1272,9 @@
     "semantic_hash": ""
   },
   "server/src/services/orders/order.service.ts": {
-    "mtime": 1796476822.2034705,
-    "seen": 1796477388.1558259,
-    "ast_hash": "36ad10b7bc08ca1e3e14070db31d8093",
+    "mtime": 1796478811.2770846,
+    "seen": 1796479173.320431,
+    "ast_hash": "0b6b94a698c682990a726026661e230b",
     "semantic_hash": ""
   },
   "server/src/services/orders/orderShift.rules.ts": {
@@ -4866,21 +4866,21 @@
     "semantic_hash": ""
   },
   "cms/src/features/orders/components/BillEditorModal.tsx": {
-    "mtime": 1796476822.1367497,
-    "seen": 1796477388.155332,
-    "ast_hash": "73a86a67fcb13b80448c1975ea50a3ef",
+    "mtime": 1796479092.651988,
+    "seen": 1796479173.319971,
+    "ast_hash": "07ec5cdb12874a26336fe9769924faf6",
     "semantic_hash": ""
   },
   "server/src/services/orders/orderAdmin.service.ts": {
-    "mtime": 1796476822.2044349,
-    "seen": 1796477388.155828,
-    "ast_hash": "357d25e3e0a889665ec41d99bf8c4f0a",
+    "mtime": 1796478877.7295113,
+    "seen": 1796479173.320433,
+    "ast_hash": "827c70c2386a47a62be5cec7d9563278",
     "semantic_hash": ""
   },
   "server/tests/manage-bills-cms.test.ts": {
-    "mtime": 1796476822.206301,
-    "seen": 1796477388.15593,
-    "ast_hash": "4008d0c40242b8bff35abba4c1c07b15",
+    "mtime": 1796478958.571904,
+    "seen": 1796479173.320522,
+    "ast_hash": "460541caff443c457e32ba575862a143",
     "semantic_hash": ""
   },
   "docs/design/quan-ly-bill-cms-v1.md": {
@@ -4902,9 +4902,9 @@
     "semantic_hash": ""
   },
   "cms/src/features/orders/components/BillEditorMetaSection.tsx": {
-    "mtime": 1796476822.1357393,
-    "seen": 1796477388.15533,
-    "ast_hash": "61fc532f2f0bdeef3d8f7415fe47c266",
+    "mtime": 1796479092.6357841,
+    "seen": 1796479173.319969,
+    "ast_hash": "4397021269bd77e7ef9ac1340a52091e",
     "semantic_hash": ""
   },
   "cms/src/features/orders/components/BillEditorProductsSection.tsx": {
@@ -4914,21 +4914,21 @@
     "semantic_hash": ""
   },
   "cms/src/features/orders/hooks/billEditorPricing.ts": {
-    "mtime": 1796476822.140878,
-    "seen": 1796477388.155353,
-    "ast_hash": "537b1be9ee3ee5aeab3b93141cebb80c",
+    "mtime": 1796479018.8484435,
+    "seen": 1796479173.319991,
+    "ast_hash": "edb3f03ad20675296645613468999038",
     "semantic_hash": ""
   },
   "cms/src/features/orders/hooks/useBillEditor.ts": {
-    "mtime": 1796476822.1412687,
-    "seen": 1796477388.155354,
-    "ast_hash": "a017b756a75ef596787343934bf65a2e",
+    "mtime": 1796479018.8731399,
+    "seen": 1796479173.319993,
+    "ast_hash": "6ba9413a4429b56676802b82e1113908",
     "semantic_hash": ""
   },
   "cms/tests/billEditorPricing.test.ts": {
-    "mtime": 1796476822.1441252,
-    "seen": 1796477388.155564,
-    "ast_hash": "3d377a4df27565dfa38d8b9539491476",
+    "mtime": 1796479092.6680102,
+    "seen": 1796479173.32019,
+    "ast_hash": "1bd5fc40caa1e77173dd8f1514ee0b01",
     "semantic_hash": ""
   },
   "cms/package-lock.json": {

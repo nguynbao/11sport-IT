@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   computeBillPricingSummary,
   computeUnitPriceFromLineTotal,
+  extractInitialSplitAmounts,
   fetchAllPagedItems,
+  formatSplitDetailText,
   inferShiftFromTime,
+  serializeSplitPayments,
 } from "@/features/orders/hooks/billEditorPricing";
 
 describe("features/orders/hooks/billEditorPricing", () => {
@@ -99,5 +102,72 @@ describe("features/orders/hooks/billEditorPricing", () => {
     expect(all).toHaveLength(455);
     expect(all[0]).toBe(1);
     expect(all[454]).toBe(455);
+  });
+
+  it("preserves existing splitPayments for OTHER orders and computes splitDiff accurately", () => {
+    const splits = extractInitialSplitAmounts({
+      _id: "o1",
+      orderCode: "HD-0999",
+      customerName: "Khách",
+      customerPhone: "0905123456",
+      paymentMethod: "OTHER",
+      splitPayments: [
+        { method: "BANKING", amount: 700000 },
+        { method: "CASH", amount: 300000 },
+      ],
+      hasCardFee: false,
+      subtotal: 1000000,
+      cardFee: 0,
+      totalAmount: 1000000,
+      note: "",
+      status: "PAID",
+      items: [],
+      createdAt: "2026-12-05T10:00:00.000Z",
+    });
+
+    expect(splits).toEqual({
+      CASH: 300000,
+      BANKING: 700000,
+      CARD: 0,
+      DEBT: 0,
+    });
+
+    const serialized = serializeSplitPayments(splits);
+    expect(serialized).toEqual([
+      { method: "CASH", amount: 300000 },
+      { method: "BANKING", amount: 700000 },
+    ]);
+    expect(formatSplitDetailText(serialized)).toContain("Tiền mặt");
+    expect(formatSplitDetailText(serialized)).toContain("Chuyển khoản");
+
+    const summary = computeBillPricingSummary({
+      lines: [
+        {
+          uid: "1",
+          productId: "p1",
+          productCode: "SP1",
+          productName: "Vợt 1",
+          unit: "Cây",
+          color: "",
+          size: "",
+          originalUnitPrice: 1200000,
+          quantity: 1,
+          isGift: false,
+          discountType: "NONE",
+          discountValue: 0,
+        },
+      ],
+      billDiscountType: "NONE",
+      billDiscountValue: 0,
+      paymentMethod: "OTHER",
+      hasCardFee: false,
+      cardFeePercent: 0,
+      debtAmount: 0,
+      splitAmounts: splits,
+    });
+
+    expect(summary.totalAmount).toBe(1200000);
+    expect(summary.splitTotal).toBe(1000000);
+    expect(summary.splitDiff).toBe(200000);
   });
 });

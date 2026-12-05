@@ -676,4 +676,111 @@ describe('CMS Quản lý Bill nâng cao: Dời ngày, Thêm Bill theo ngày ch�
     expect(new Date(cust!.lastOrderAt!).getMonth()).toBe(11); // Tháng 12
     expect(new Date(cust!.lastOrderAt!).getDate()).toBe(8);
   });
+
+  it('TC-BILL-11 (PR Review P1): Không xóa splitPayments khi sửa bill OTHER và kiểm tra khớp đối soát ca computeShiftOrdersSummary', async () => {
+    // 1. Tạo bill PAID dùng phương thức OTHER: 1.000.000 = Chuyển khoản 700.000 + Tiền mặt 300.000
+    const createSplitRes = await request(app)
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        orderDate: '2026-12-10',
+        orderTime: '10:30',
+        shiftCode: 'SHIFT_1',
+        reason: 'Tạo bill tách thanh toán kiểm thử P1',
+        customerName: 'Khách Tách Thanh Toán',
+        customerPhone: '0977888999',
+        paymentMethod: 'OTHER',
+        paymentMethodDetail: 'Chuyển khoản: 700.000 + Tiền mặt: 300.000',
+        splitPayments: [
+          { method: 'BANKING', amount: 700000 },
+          { method: 'CASH', amount: 300000 },
+        ],
+        items: [{ productId: prodAId, quantity: 1 }],
+      });
+    expect(createSplitRes.status).toBe(201);
+    const splitOrderId = createSplitRes.body.data._id;
+
+    // 2. Sửa bill trong CMS (vẫn gửi items nhưng không truyền splitPayments mới, tổng tiền không đổi, dời sang 2026-12-11)
+    const editSameTotalRes = await request(app)
+      .patch(`/api/v1/orders/${splitOrderId}/admin-edit`)
+      .set('Authorization', `Bearer ${accountantToken}`)
+      .send({
+        orderDate: '2026-12-11',
+        orderTime: '11:15',
+        shiftCode: 'SHIFT_1',
+        items: [{ productId: prodAId, quantity: 1 }],
+        reason: 'Dời ngày bill tách thanh toán qua Sửa Bill CMS',
+      });
+    expect(editSameTotalRes.status).toBe(200);
+    expect(editSameTotalRes.body.data.splitPayments).toEqual([
+      { method: 'BANKING', amount: 700000 },
+      { method: 'CASH', amount: 300000 },
+    ]);
+
+    // Kiểm tra đối soát ca ngày 2026-12-11 giữ nguyên 700k CK + 300k Tiền mặt (không bị dồn thành 1.000k Tiền mặt)
+    const shiftSummaryRes = await request(app)
+      .get('/api/v1/orders/current-shift?date=2026-12-11&shiftCode=SHIFT_1')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(shiftSummaryRes.status).toBe(200);
+    expect(shiftSummaryRes.body.meta.summary.bankingTotal).toBe(700000);
+    expect(shiftSummaryRes.body.meta.summary.cashTotal).toBe(300000);
+
+    // 3. Nếu đổi sản phẩm làm thay đổi tổng tiền (1.100.000) mà KHÔNG cập nhật splitPayments -> Phải chặn 400 SPLIT_PAYMENT_MISMATCH & giữ nguyên tồn kho
+    const prodBBeforeFail = (await productRepo.findById(prodBId))!.stockFloor1;
+    const mismatchRes = await request(app)
+      .patch(`/api/v1/orders/${splitOrderId}/admin-edit`)
+      .set('Authorization', `Bearer ${accountantToken}`)
+      .send({
+        items: [
+          { productId: prodAId, quantity: 1 },
+          { productId: prodBId, quantity: 1 },
+        ],
+        reason: 'Thêm sản phẩm nhưng quên cập nhật tách thanh toán',
+      });
+    expect(mismatchRes.status).toBe(400);
+    expect(mismatchRes.body.code).toBe('SPLIT_PAYMENT_MISMATCH');
+    expect((await productRepo.findById(prodBId))!.stockFloor1).toBe(prodBBeforeFail);
+
+    // 4. Nếu truyền splitPayments rỗng [] làm mất phân bổ cũ -> Phải chặn 400 SPLIT_PAYMENT_REQUIRED
+    const emptySplitsRes = await request(app)
+      .patch(`/api/v1/orders/${splitOrderId}/admin-edit`)
+      .set('Authorization', `Bearer ${accountantToken}`)
+      .send({
+        items: [{ productId: prodAId, quantity: 1 }],
+        splitPayments: [],
+        reason: 'Thử xóa trắng splitPayments',
+      });
+    expect(emptySplitsRes.status).toBe(400);
+    expect(emptySplitsRes.body.code).toBe('SPLIT_PAYMENT_REQUIRED');
+
+    // 5. Cập nhật đồng thời items (1.100.000) + splitPayments mới (CK 800k + Thẻ 200k + Công nợ 100k) -> Thành công & khớp đối soát ca
+    const updateSplitsRes = await request(app)
+      .patch(`/api/v1/orders/${splitOrderId}/admin-edit`)
+      .set('Authorization', `Bearer ${accountantToken}`)
+      .send({
+        items: [
+          { productId: prodAId, quantity: 1 },
+          { productId: prodBId, quantity: 1 },
+        ],
+        splitPayments: [
+          { method: 'BANKING', amount: 800000 },
+          { method: 'CARD', amount: 200000 },
+          { method: 'DEBT', amount: 100000 },
+        ],
+        reason: 'Bổ sung quấn cán và cập nhật phân bổ thanh toán mới',
+      });
+    expect(updateSplitsRes.status).toBe(200);
+    expect(updateSplitsRes.body.data.totalAmount).toBe(1100000);
+    expect(updateSplitsRes.body.data.paidAmount).toBe(1000000);
+    expect(updateSplitsRes.body.data.debtAmount).toBe(100000);
+
+    const shiftAfterUpdateRes = await request(app)
+      .get('/api/v1/orders/current-shift?date=2026-12-11&shiftCode=SHIFT_1')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(shiftAfterUpdateRes.body.meta.summary.totalRevenue).toBe(1100000);
+    expect(shiftAfterUpdateRes.body.meta.summary.bankingTotal).toBe(800000);
+    expect(shiftAfterUpdateRes.body.meta.summary.cardTotal).toBe(200000);
+    expect(shiftAfterUpdateRes.body.meta.summary.cashTotal).toBe(0);
+    expect(shiftAfterUpdateRes.body.meta.summary.debtTotal).toBe(100000);
+  });
 });
