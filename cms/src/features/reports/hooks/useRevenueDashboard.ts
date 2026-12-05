@@ -238,24 +238,28 @@ export function useRevenueDashboard({ onNavigateToInventory, onNavigateToDebts }
     const raw = data?.dailyTrend || [];
     if (chartGroupBy === "HOUR") {
       const hourlyRaw = data?.hourlyTrend || [];
-      const activeDateLabel = (fromDate || toDate || toDateInput(new Date()))
-        .split("-")
-        .reverse()
-        .join("/");
+      const isSingleDay = Boolean(fromDate && toDate && fromDate === toDate);
+      const singleDayLabel = isSingleDay
+        ? fromDate.split("-").reverse().join("/")
+        : "";
       const filteredHours = hourlyRaw.filter((h) => {
         const hr = Number(h.hour.slice(0, 2));
         return (hr >= 7 && hr <= 21) || h.orders > 0 || h.netRevenue !== 0;
       });
-      return filteredHours.map((h) => ({
-        key: h.hour,
-        label: `${h.hour.slice(0, 2)}h`,
-        fullLabel: `${h.hour} (${activeDateLabel})`,
-        orders: h.orders,
-        unitsSold: h.unitsSold,
-        netRevenue: h.cashCollected ?? h.netRevenue,
-        grossProfit: h.grossProfit,
-        cogs: h.cogs,
-      }));
+      return filteredHours.map((h) => {
+        const hh = h.hour.slice(0, 2);
+        const slotLabel = `${hh}:00 – ${hh}:59`;
+        return {
+          key: h.hour,
+          label: `${hh}h`,
+          fullLabel: singleDayLabel ? `${slotLabel} (${singleDayLabel})` : slotLabel,
+          orders: h.orders,
+          unitsSold: h.unitsSold,
+          netRevenue: h.cashCollected ?? h.netRevenue,
+          grossProfit: h.grossProfit,
+          cogs: h.cogs,
+        };
+      });
     }
 
     if (chartGroupBy === "DAY") {
