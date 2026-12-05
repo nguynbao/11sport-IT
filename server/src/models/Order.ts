@@ -6,6 +6,18 @@ export type DiscountType = 'NONE' | 'PERCENT' | 'AMOUNT' | 'GIFT';
 export type DebtStatus = 'NONE' | 'UNPAID' | 'PARTIAL' | 'SETTLED';
 export type SplitMethod = 'CASH' | 'BANKING' | 'CARD' | 'DEBT';
 export type OrderShiftCode = 'SHIFT_1' | 'SHIFT_2' | 'BOTH';
+export type OrderEditAction = 'CREATE_CUSTOM_DATE' | 'MOVE_DATE' | 'EDIT_BILL';
+
+export interface IOrderEditLog {
+  _id?: string;
+  action: OrderEditAction;
+  at: Date | string;
+  by: string;
+  byName: string;
+  byRole: string;
+  reason: string;
+  changes: string[];
+}
 
 export interface ISplitPaymentItem {
   method: SplitMethod;
@@ -88,6 +100,7 @@ export interface IOrder extends Document {
   confirmedBy?: string;
   confirmedByName?: string;
   confirmedAt?: Date | null;
+  editLogs?: IOrderEditLog[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -150,6 +163,24 @@ const DebtAdjustmentRecordSchema = new Schema<IDebtAdjustmentRecord>(
   { _id: false }
 );
 
+const OrderEditLogSchema = new Schema<IOrderEditLog>(
+  {
+    _id: { type: String, default: '' },
+    action: {
+      type: String,
+      enum: ['CREATE_CUSTOM_DATE', 'MOVE_DATE', 'EDIT_BILL'],
+      required: true,
+    },
+    at: { type: Date, default: Date.now },
+    by: { type: String, default: '' },
+    byName: { type: String, default: '' },
+    byRole: { type: String, default: '' },
+    reason: { type: String, required: true },
+    changes: { type: [String], default: [] },
+  },
+  { _id: false }
+);
+
 const OrderSchema = new Schema<IOrder>(
   {
     orderCode: { type: String, required: true, unique: true, index: true },
@@ -200,6 +231,8 @@ const OrderSchema = new Schema<IOrder>(
     confirmedBy: { type: String, default: '' },
     confirmedByName: { type: String, default: '' },
     confirmedAt: { type: Date, default: null },
+    editLogs: { type: [OrderEditLogSchema], default: [] },
+    createdAt: { type: Date, immutable: false },
   },
   { timestamps: true }
 );

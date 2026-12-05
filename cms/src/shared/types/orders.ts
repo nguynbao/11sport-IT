@@ -1,4 +1,17 @@
 export type DiscountType = "NONE" | "PERCENT" | "AMOUNT" | "GIFT";
+export type OrderShiftCode = "SHIFT_1" | "SHIFT_2" | "BOTH";
+export type OrderEditAction = "CREATE_CUSTOM_DATE" | "MOVE_DATE" | "EDIT_BILL";
+
+export interface OrderEditLog {
+  _id?: string;
+  action: OrderEditAction;
+  at: string;
+  by: string;
+  byName: string;
+  byRole: string;
+  reason: string;
+  changes: string[];
+}
 
 export interface OrderItem {
   productId: string;
@@ -82,6 +95,8 @@ export interface Order {
   debtAdjustments?: DebtAdjustmentRecord[];
   note: string;
   status: "DRAFT" | "PAID" | "PARTIALLY_RETURNED" | "FULLY_RETURNED";
+  shiftDate?: string;
+  shiftCode?: OrderShiftCode;
   items: OrderItem[];
   soldBy?: string;
   soldByName?: string;
@@ -90,6 +105,7 @@ export interface Order {
   confirmedByName?: string;
   confirmedAt?: string;
   createdByName?: string;
+  editLogs?: OrderEditLog[];
   createdAt: string;
 }
 

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Order, ReturnReceipt } from "@/shared/types";
 import { apiRequest, getStoredUser } from "@/shared/api/client";
 import { API_ENDPOINTS } from "@/shared/api/endpoints";
-import { canProcessReturn } from "@/config/roles";
+import { canManageBills, canProcessReturn } from "@/config/roles";
 import { useOrdersReturns } from "../hooks/useOrdersReturns";
 import { OrdersTableSection } from "./OrdersTableSection";
 import { ReturnsTableSection } from "./ReturnsTableSection";
@@ -12,6 +12,7 @@ import OrderDetailModal from "./OrderDetailModal";
 import ReturnDetailModal from "./ReturnDetailModal";
 import ReturnRefundModal from "./ReturnRefundModal";
 import ReturnReceiptPrintModal from "./ReturnReceiptPrintModal";
+import BillEditorModal from "./BillEditorModal";
 
 interface OrdersReturnsModuleProps {
   onOpenInvoice: (order: Order) => void;
@@ -25,8 +26,20 @@ export default function OrdersReturnsModule({
   const [selectedReturn, setSelectedReturn] = useState<ReturnReceipt | null>(null);
   const [returnOrder, setReturnOrder] = useState<Order | null>(null);
   const [printableReturn, setPrintableReturn] = useState<ReturnReceipt | null>(null);
+  const [billEditorState, setBillEditorState] = useState<{
+    open: boolean;
+    mode: "create" | "edit";
+    order: Order | null;
+    hasRelatedReturns: boolean;
+  }>({
+    open: false,
+    mode: "create",
+    order: null,
+    hasRelatedReturns: false,
+  });
   const currentUserRole = String(getStoredUser()?.role || "").toUpperCase();
   const canReturn = canProcessReturn(currentUserRole);
+  const allowManageBills = canManageBills(currentUserRole);
   const {
     search,
     setSearch,
@@ -36,9 +49,14 @@ export default function OrdersReturnsModule({
     setPaymentFilter,
     debtFilter,
     setDebtFilter,
+    fromDate,
+    setFromDate,
+    toDate,
+    setToDate,
     returnTypeFilter,
     setReturnTypeFilter,
     actionMsg,
+    setActionMsg,
     loadData,
     displayedOrders,
     displayedReturns,
@@ -95,6 +113,29 @@ export default function OrdersReturnsModule({
     };
   }, [selectedOrder, displayedReturns]);
 
+  const handleOpenEditBill = async (ord: Order) => {
+    let hasRets =
+      ord.status === "PARTIALLY_RETURNED" || ord.status === "FULLY_RETURNED";
+    if (!hasRets) {
+      try {
+        const res = await apiRequest<ReturnReceipt[]>(
+          `${API_ENDPOINTS.RETURNS.BASE}?orderId=${encodeURIComponent(ord._id)}&pageSize=1`
+        );
+        hasRets = Array.isArray(res.data) && res.data.length > 0;
+      } catch {
+        hasRets = displayedReturns.some(
+          (r) => String(r.orderId) === String(ord._id)
+        );
+      }
+    }
+    setBillEditorState({
+      open: true,
+      mode: "edit",
+      order: ord,
+      hasRelatedReturns: hasRets,
+    });
+  };
+
   return (
     <div className="space-y-6">
       <OrdersTableSection
@@ -106,6 +147,10 @@ export default function OrdersReturnsModule({
         setPaymentFilter={setPaymentFilter}
         debtFilter={debtFilter}
         setDebtFilter={setDebtFilter}
+        fromDate={fromDate}
+        setFromDate={setFromDate}
+        toDate={toDate}
+        setToDate={setToDate}
         actionMsg={actionMsg}
         displayedOrders={displayedOrders}
         ordPage={ordPage}
@@ -115,9 +160,19 @@ export default function OrdersReturnsModule({
         setOrdPage={setOrdPage}
         setOrdPageSize={setOrdPageSize}
         canReturn={canReturn}
+        canManageBills={allowManageBills}
         onSelectOrder={setSelectedOrder}
         onOpenInvoice={onOpenInvoice}
         onOpenReturn={setReturnOrder}
+        onOpenCreateBill={() =>
+          setBillEditorState({
+            open: true,
+            mode: "create",
+            order: null,
+            hasRelatedReturns: false,
+          })
+        }
+        onOpenEditBill={handleOpenEditBill}
         onConfirmDraft={handleConfirmDraft}
         onDeleteDraft={handleDeleteDraft}
       />
@@ -140,9 +195,11 @@ export default function OrdersReturnsModule({
         order={selectedOrder}
         relatedReturns={selectedOrderReturns}
         canReturn={canReturn}
+        canManageBills={allowManageBills}
         onClose={() => setSelectedOrder(null)}
         onOpenInvoice={onOpenInvoice}
         onOpenReturn={(ord) => setReturnOrder(ord)}
+        onOpenEditBill={handleOpenEditBill}
         onSelectReturn={(r) => {
           setSelectedOrder(null);
           setSelectedReturn(r);
@@ -168,6 +225,30 @@ export default function OrdersReturnsModule({
       <ReturnReceiptPrintModal
         returnReceipt={printableReturn}
         onClose={() => setPrintableReturn(null)}
+      />
+
+      <BillEditorModal
+        open={billEditorState.open}
+        mode={billEditorState.mode}
+        order={billEditorState.order}
+        hasRelatedReturns={billEditorState.hasRelatedReturns}
+        onClose={() =>
+          setBillEditorState((prev) => ({ ...prev, open: false }))
+        }
+        onSuccess={async (saved, mode) => {
+          setBillEditorState((prev) => ({ ...prev, open: false }));
+          setActionMsg({
+            type: "success",
+            text:
+              mode === "create"
+                ? `Đã tạo hóa đơn ${saved.orderCode} (ngày ${saved.shiftDate || ""}) thành công!`
+                : `Đã cập nhật hóa đơn ${saved.orderCode} thành công!`,
+          });
+          await loadData();
+          if (mode === "create") {
+            onOpenInvoice(saved);
+          }
+        }}
       />
     </div>
   );

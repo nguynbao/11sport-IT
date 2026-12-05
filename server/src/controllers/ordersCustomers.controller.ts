@@ -11,6 +11,8 @@ import {
   confirmDraftOrder,
   payOrderDebt,
   deleteDraftOrder,
+  moveOrderDate,
+  adminEditOrder,
 } from '../services/orders';
 
 export const getCustomersLookupHandler = handle((req) => lookupCustomer(req.query));
@@ -35,4 +37,10 @@ export const postOrders_ByIdDebtPaymentHandler = handle((req, ctx) =>
 );
 export const deleteOrders_ByIdHandler = handle((req, ctx) =>
   deleteDraftOrder(ctx, req.params.id)
+);
+export const patchOrders_ByIdDateHandler = handle((req, ctx) =>
+  moveOrderDate(ctx, req.params.id, req.body)
+);
+export const patchOrders_ByIdAdminEditHandler = handle((req, ctx) =>
+  adminEditOrder(ctx, req.params.id, req.body)
 );

@@ -181,12 +181,12 @@ export class Repository<T extends Record<string, any>> {
 
   async updateById(
     id: string,
-    update: Partial<T>
+    update: Partial<T> & { createdAt?: Date; updatedAt?: Date }
   ): Promise<(T & { _id: string; createdAt: Date; updatedAt: Date }) | null> {
     if (this.isMongoConnected) {
       if (!mongoose.Types.ObjectId.isValid(id)) return null;
       const updated = await this.model
-        .findByIdAndUpdate(id, { $set: update }, { new: true })
+        .findByIdAndUpdate(id, { $set: update }, { new: true, overwriteImmutable: true })
         .lean();
       if (!updated) return null;
       return { ...(updated as any), _id: String((updated as any)._id) };
